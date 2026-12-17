@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DeltaGuard — Pre-Trade Risk &amp; Volatility Guard</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark">DG</div>
+        <div>
+          <h1>DeltaGuard</h1>
+          <p class="subtitle">Live Pre-Trade Risk &amp; Volatility Guard for Delta Exchange</p>
+        </div>
+      </div>
+      <div class="status-cluster">
+        <span id="env-badge" class="pill pill-live">Connecting...</span>
+        <span id="dryrun-badge" class="pill pill-safe">DRY_RUN: true</span>
+        <a href="/docs" target="_blank" class="btn-ghost">API Docs</a>
+      </div>
+    </header>
+
+    <section class="ticker-strip" id="ticker-strip">
+      <div class="ticker-stat">
+        <span class="label">Symbol</span>
+        <strong id="snap-symbol">—</strong>
+      </div>
+      <div class="ticker-stat">
+        <span class="label">Mark Price</span>
+        <strong id="snap-mark">—</strong>
+      </div>
+      <div class="ticker-stat">
+        <span class="label">Spot Index</span>
+        <strong id="snap-spot">—</strong>
+      </div>
+      <div class="ticker-stat">
+        <span class="label">Spread</span>
+        <strong id="snap-spread">—</strong>
+      </div>
+      <div class="ticker-stat">
+        <span class="label">Est. Daily Vol</span>
+        <strong id="snap-vol">—</strong>
+      </div>
+      <div class="ticker-stat">
+        <span class="label">8h / Ann. Funding</span>
+        <strong id="snap-funding">—</strong>
+      </div>
+      <div class="ticker-stat">
+        <span class="label">1% Book Depth (Bid / Ask)</span>
+        <strong id="snap-depth">—</strong>
+      </div>
+    </section>
+
+    <main class="main-grid">
+      <section class="panel control-panel">
+        <div class="panel-header">
+          <h2>Order &amp; Risk Parameters</h2>
+          <button id="refresh-market-btn" class="btn-small" type="button">Refresh Live Data</button>
+        </div>
+
+        <div class="quick-symbols">
+          <button class="sym-chip active" data-symbol="BTCUSD" type="button">BTCUSD</button>
+          <button class="sym-chip" data-symbol="ETHUSD" type="button">ETHUSD</button>
+          <button class="sym-chip" data-symbol="SOLUSD" type="button">SOLUSD</button>
+          <button class="sym-chip" data-symbol="XRPUSD" type="button">XRPUSD</button>
+        </div>
+
+        <form id="evaluate-form" class="form-stack">
+          <div class="form-row two-col">
+            <label>
+              <span>Contract Symbol</span>
+              <input id="symbol-input" list="symbol-datalist" value="BTCUSD" required />
+              <datalist id="symbol-datalist"></datalist>
+            </label>
+            <label>
+              <span>Order Side</span>
+              <div class="segmented" id="side-toggle">
+                <button type="button" class="seg-btn active buy" data-side="buy">BUY / LONG</button>
+                <button type="button" class="seg-btn sell" data-side="sell">SELL / SHORT</button>
+              </div>
+            </label>
+          </div>
+
+          <div class="form-row two-col">
+            <label>
+              <span>Size (Contracts)</span>
+              <input id="size-input" type="number" min="1" step="1" value="80" required />
+            </label>
+            <label>
+              <span>Leverage (<span id="leverage-val">10</span>x)</span>
+              <input id="leverage-input" type="range" min="1" max="100" step="1" value="10" />
+            </label>
+          </div>
+
+          <div class="form-row two-col">
+            <label>
+              <span>Order Type</span>
+              <select id="ordertype-input">
+                <option value="market_order" selected>market_order</option>
+                <option value="limit_order">limit_order</option>
+              </select>
+            </label>
+            <label id="limit-price-wrap" class="hidden">
+              <span>Limit Price (USD)</span>
+              <input id="limit-price-input" type="number" step="0.5" placeholder="Auto from mid" />
+            </label>
+            <label id="equity-wrap">
+              <span>Account Equity (USD)</span>
+              <input id="equity-input" type="number" min="50" step="100" value="5000" required />
+            </label>
+          </div>
+
+          <div class="form-row two-col">
+            <label>
+              <span>Max 1d VaR Budget (% Equity)</span>
+              <input id="maxrisk-input" type="number" min="0.5" max="100" step="0.5" value="5.0" required />
+            </label>
+            <label>
+              <span>Max L2 Slippage (bps)</span>
+              <input id="maxslip-input" type="number" min="0.5" max="500" step="0.5" value="12.0" required />
+            </label>
+          </div>
+
+          <div class="scenario-box">
+            <div class="scenario-header">
+              <span>Judge Stress-Test Overrides</span>
+              <button id="reset-scenario-btn" type="button" class="link-btn">Reset to Live</button>
+            </div>
+            <div class="preset-row">
+              <button type="button" class="preset-btn" data-preset="calm">Calm Live</button>
+              <button type="button" class="preset-btn" data-preset="resize">Fat-Finger Size</button>
+              <button type="button" class="preset-btn" data-preset="hedge">Vol + Funding Spike</button>
+              <button type="button" class="preset-btn" data-preset="block">Thin Book + 50x</button>
+            </div>
+            <div class="form-row two-col">
+              <label>
+                <span>Vol Shock (%)</span>
+                <input id="vol-shock-input" type="number" min="-80" max="500" step="10" value="0" />
+              </label>
+              <label>
+                <span>Book Liquidity Haircut (%)</span>
+                <input id="liq-haircut-input" type="number" min="0" max="95" step="5" value="0" />
+              </label>
+            </div>
+            <div class="form-row two-col">
+              <label>
+                <span>8h Funding Override (%)</span>
+                <input id="funding-override-input" type="number" min="-5" max="5" step="0.01" placeholder="Live" />
+              </label>
+              <label>
+                <span>Mark Price Shock (%)</span>
+                <input id="price-shock-input" type="number" min="-50" max="50" step="1" value="0" />
+              </label>
+            </div>
+          </div>
+
+          <button id="evaluate-btn" type="submit" class="btn-primary">
+            Evaluate Pre-Trade Risk on Live Delta Book
+          </button>
+        </form>
+      </section>
+
+      <section class="results-column">
+        <div class="panel decision-panel" id="decision-panel">
+          <div class="decision-top">
+            <div>
+              <span class="label">Pre-Trade Action</span>
+              <div class="decision-badge-row">
+                <span id="decision-badge" class="decision-badge badge-neutral">READY</span>
+                <span id="regime-tag" class="regime-tag">Awaiting Evaluation</span>
+              </div>
+            </div>
+            <div class="risk-meter">
+              <span class="label">Risk Score</span>
+              <div class="risk-score-val"><span id="risk-score">—</span><small>/100</small></div>
+              <div class="risk-bar-track"><div id="risk-bar-fill" class="risk-bar-fill"></div></div>
+            </div>
+          </div>
+          <p id="explanation-text" class="explanation-box">
+            Click Evaluate to fetch real-time ticker, product margin rules, and L2 orderbook depth from Delta Exchange India and run the pre-trade risk engine.
+          </p>
+          <ul id="triggers-list" class="triggers-list"></ul>
+        </div>
+
+        <div class="metrics-grid">
+          <div class="panel metric-card">
+            <h3>Detected Trade Signal</h3>
+            <dl class="kv-list">
+              <div><dt>Notional Exposure</dt><dd id="sig-notional">—</dd></div>
+              <div><dt>Required Margin</dt><dd id="sig-margin">—</dd></div>
+              <div><dt>L2 Fill / Slippage</dt><dd id="sig-slippage">—</dd></div>
+              <div><dt>1d 95% VaR</dt><dd id="sig-var">—</dd></div>
+              <div><dt>Est. Liq Price / Buffer</dt><dd id="sig-liq">—</dd></div>
+              <div><dt>24h Funding Impact</dt><dd id="sig-funding">—</dd></div>
+            </dl>
+          </div>
+
+          <div class="panel metric-card">
+            <h3>DeltaGuard Value Impact</h3>
+            <dl class="kv-list">
+              <div><dt>Safer Volume</dt><dd id="val-volume">—</dd></div>
+              <div><dt>Safer Notional</dt><dd id="val-notional">—</dd></div>
+              <div><dt>Prevented Liq Exposure</dt><dd id="val-prevented">—</dd></div>
+              <div><dt>Slippage Saved</dt><dd id="val-slip">—</dd></div>
+              <div><dt>VaR Reduction</dt><dd id="val-var">—</dd></div>
+              <div><dt>Liq Buffer Gain</dt><dd id="val-buffer">—</dd></div>
+            </dl>
+          </div>
+        </div>
+
+        <div class="metrics-grid">
+          <div class="panel orderbook-card">
+            <div class="panel-header">
+              <h3>Live Delta L2 Orderbook</h3>
+              <span id="ob-updated" class="muted-small">—</span>
+            </div>
+            <div class="ob-columns">
+              <div>
+                <div class="ob-head bid-head">Bids (Size / Price)</div>
+                <div id="ob-bids" class="ob-list"></div>
+              </div>
+              <div>
+                <div class="ob-head ask-head">Asks (Price / Size)</div>
+                <div id="ob-asks" class="ob-list"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel payload-card">
+            <div class="panel-header">
+              <h3>Delta <code>/v2/orders</code> Payload</h3>
+              <div class="payload-actions">
+                <span id="exec-status-pill" class="pill pill-muted">—</span>
+                <button id="copy-json-btn" type="button" class="btn-small">Copy JSON</button>
+              </div>
+            </div>
+            <pre id="order-json-pre" class="code-box">{}</pre>
+            <div id="sig-preview-note" class="muted-small"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
