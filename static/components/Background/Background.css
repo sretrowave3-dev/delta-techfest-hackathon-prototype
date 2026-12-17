@@ -1,0 +1,191 @@
+/* ==========================================================================
+   Baroque Parallax Background — Creation of Adam x Golden Bitcoin
+   Big unobstructed Bitcoin centerpiece + scroll-reactive & mouse parallax
+   ========================================================================== */
+
+.bg-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background: var(--bg-base);
+  isolation: isolate;
+}
+
+.bg-art-frame {
+  position: absolute;
+  inset: -8%;
+  display: grid;
+  place-items: center;
+  transform: translate3d(var(--px-bg, 0px), calc(var(--py-bg, 0px) + var(--sy-bg, 0px)), 0);
+  transition: filter 450ms var(--ease-ui), opacity 450ms var(--ease-ui);
+  will-change: transform, filter;
+}
+
+/* Dashboard scroll mode: stay visibly moving & recognizable without distracting from text */
+.bg-stage.is-dashboard .bg-art-frame {
+  filter: blur(4px) brightness(0.48) saturate(0.88);
+  opacity: 0.85;
+}
+
+/* Centered aspect-preserving baroque stage */
+.bg-composition {
+  position: relative;
+  width: min(100vw, 1240px);
+  height: 112vh;
+  max-height: 1280px;
+}
+
+.bg-sky-dome {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 40%;
+  opacity: 0.86;
+  animation: skyCloudDrift 24s ease-in-out infinite;
+  will-change: transform;
+}
+
+@keyframes skyCloudDrift {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1.04); }
+  50% { transform: translate3d(-14px, -10px, 0) scale(1.08); }
+}
+
+/* Layered Hand Cutouts & Big Golden Coin */
+.bg-layer-wrap {
+  position: absolute;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.bg-hand-right-wrap {
+  top: 4%;
+  right: 9%;
+  width: clamp(240px, 33vw, 430px);
+  transform: translate3d(var(--px-hand, 0px), calc(var(--py-hand, 0px) + var(--sy-hand-r, 0px)), 0);
+}
+
+.bg-hand-right {
+  width: 100%;
+  height: auto;
+  display: block;
+  filter: drop-shadow(0 20px 38px rgba(0, 0, 0, 0.72));
+  animation: handReachRight var(--dur-ambient-hands) ease-in-out infinite;
+  will-change: transform;
+}
+
+.bg-hand-left-wrap {
+  bottom: 10%;
+  left: 9%;
+  width: clamp(260px, 36vw, 460px);
+  transform: translate3d(calc(var(--px-hand, 0px) * -0.9), calc(var(--py-hand, 0px) * 0.9 + var(--sy-hand-l, 0px)), 0);
+}
+
+.bg-hand-left {
+  width: 100%;
+  height: auto;
+  display: block;
+  filter: drop-shadow(0 20px 38px rgba(0, 0, 0, 0.72));
+  animation: handReachLeft var(--dur-ambient-hands) ease-in-out infinite;
+  will-change: transform;
+}
+
+@keyframes handReachRight {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
+  50% { transform: translate3d(-14px, 10px, 0) rotate(-1.4deg); }
+}
+
+@keyframes handReachLeft {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
+  50% { transform: translate3d(14px, -10px, 0) rotate(1.4deg); }
+}
+
+/* Big, Prominently Visible Golden Bitcoin Centerpiece */
+.bg-coin-wrap {
+  top: 36%;
+  left: 48%;
+  width: clamp(190px, 23vw, 290px);
+  z-index: 3;
+  transform: translate3d(calc(-50% + var(--px-coin, 0px)), calc(-50% + var(--py-coin, 0px) + var(--sy-coin, 0px)), 0);
+  perspective: 900px;
+}
+
+.bg-coin-halo {
+  position: absolute;
+  inset: -42%;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(245, 196, 107, 0.58) 0%, rgba(212, 162, 76, 0.22) 45%, transparent 74%);
+  filter: blur(22px);
+  animation: coinGlowPulse 4.8s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.bg-coin-img {
+  position: relative;
+  width: 100%;
+  height: auto;
+  display: block;
+  border-radius: 50%;
+  filter: brightness(1.16) contrast(1.08) drop-shadow(0 0 38px rgba(245, 196, 107, 0.52));
+  animation: coinFloatTilt var(--dur-ambient-coin) ease-in-out infinite;
+  will-change: transform;
+}
+
+@keyframes coinGlowPulse {
+  0%, 100% { transform: scale(0.95); opacity: 0.72; }
+  50% { transform: scale(1.18); opacity: 1; }
+}
+
+@keyframes coinFloatTilt {
+  0%, 100% { transform: translate3d(0, 0, 0) rotateY(-14deg) rotateZ(-2deg); }
+  50% { transform: translate3d(0, -16px, 0) rotateY(14deg) rotateZ(2deg); }
+}
+
+/* Rising Gold Dust Canvas */
+#gold-dust-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 4;
+}
+
+/* Balanced Readability Scrim: keeps big Bitcoin clear in hero center while protecting text */
+.bg-readability-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  background:
+    radial-gradient(circle at 48% 36%, rgba(5, 5, 5, 0.16) 0%, rgba(5, 5, 5, 0.62) 55%, rgba(5, 5, 5, 0.88) 100%),
+    linear-gradient(180deg, rgba(5, 5, 5, 0.52) 0%, rgba(5, 5, 5, 0.44) 45%, rgba(8, 8, 10, 0.82) 100%);
+}
+
+.bg-stage.is-paused * {
+  animation-play-state: paused !important;
+}
+
+@media (max-width: 768px) {
+  .bg-hand-right-wrap { right: -6%; width: 210px; opacity: 0.8; }
+  .bg-hand-left-wrap { left: -6%; width: 220px; opacity: 0.8; }
+  .bg-coin-wrap { width: 155px; top: 32%; left: 50%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bg-sky-dome,
+  .bg-hand-right,
+  .bg-hand-left,
+  .bg-coin-halo,
+  .bg-coin-img {
+    animation: none !important;
+  }
+  .bg-art-frame,
+  .bg-layer-wrap {
+    transform: none !important;
+  }
+  #gold-dust-canvas {
+    display: none;
+  }
+}

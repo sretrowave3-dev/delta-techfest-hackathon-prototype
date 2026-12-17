@@ -3,143 +3,119 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>STRYKE — Live AI Risk &amp; Execution Co-Pilot</title>
+  <title>STRYKE — Pre-Trade Risk &amp; Volatility Guard</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/theme/tokens.css" />
+  <link rel="stylesheet" href="/static/components/Background/Background.css" />
+  <link rel="stylesheet" href="/static/components/Tutorial/Tutorial.css" />
   <link rel="stylesheet" href="/static/styles.css" />
 </head>
 <body>
-  <!-- Dynamic Motion Canvas & 3D Floating Prismatic Coins -->
-  <canvas id="aurora-canvas" aria-hidden="true"></canvas>
-  <div class="grid-overlay" aria-hidden="true"></div>
-
-  <div class="floating-coins" aria-hidden="true">
-    <div class="coin-3d coin-btc">
-      <div class="coin-face">
-        <svg viewBox="0 0 40 40" fill="none">
-          <circle cx="20" cy="20" r="18" stroke="url(#prism1)" stroke-width="1.6"/>
-          <path d="M16 12V28M22 12V28M14 14.5H22.5C24.5 14.5 25.8 15.6 25.8 17.3C25.8 19 24.5 20 22.5 20H14M14 20H23.2C25.4 20 26.8 21.2 26.8 23.1C26.8 25 25.4 26 23.2 26H14" stroke="#d8ff2e" stroke-width="2" stroke-linecap="round"/>
-          <defs><linearGradient id="prism1" x1="0" y1="0" x2="40" y2="40"><stop stop-color="#d8ff2e"/><stop offset="0.5" stop-color="#38bdf8"/><stop offset="1" stop-color="#f472b6"/></linearGradient></defs>
-        </svg>
+  <!-- Layered Baroque Creation-of-Adam x Golden Bitcoin Background -->
+  <div class="bg-stage" id="bg-stage" aria-hidden="true">
+    <div class="bg-art-frame" id="bg-art-frame">
+      <div class="bg-composition">
+        <img class="bg-sky-dome" src="/static/assets/sky-clouds-dome.webp" alt="" decoding="async" fetchpriority="high" />
+        <div class="bg-layer-wrap bg-hand-right-wrap">
+          <img class="bg-hand-right" src="/static/assets/hand-right.webp" alt="" loading="lazy" decoding="async" />
+        </div>
+        <div class="bg-layer-wrap bg-hand-left-wrap">
+          <img class="bg-hand-left" src="/static/assets/hand-left.webp" alt="" loading="lazy" decoding="async" />
+        </div>
+        <div class="bg-layer-wrap bg-coin-wrap">
+          <div class="bg-coin-halo"></div>
+          <img class="bg-coin-img" src="/static/assets/coin-btc.webp" alt="" decoding="async" />
+        </div>
       </div>
     </div>
-    <div class="coin-3d coin-eth">
-      <div class="coin-face">
-        <svg viewBox="0 0 40 40" fill="none">
-          <circle cx="20" cy="20" r="18" stroke="url(#prism2)" stroke-width="1.5"/>
-          <path d="M20 9L13 20.5L20 24.5L27 20.5L20 9Z" stroke="#e5edf8" stroke-width="1.7" stroke-linejoin="round"/>
-          <path d="M13 22.5L20 31L27 22.5L20 26.5L13 22.5Z" stroke="#d8ff2e" stroke-width="1.7" stroke-linejoin="round"/>
-          <defs><linearGradient id="prism2" x1="40" y1="0" x2="0" y2="40"><stop stop-color="#38bdf8"/><stop offset="0.5" stop-color="#d8ff2e"/><stop offset="1" stop-color="#a78bfa"/></linearGradient></defs>
-        </svg>
-      </div>
-    </div>
-    <div class="coin-3d coin-sol">
-      <div class="coin-face">
-        <svg viewBox="0 0 40 40" fill="none">
-          <circle cx="20" cy="20" r="18" stroke="url(#prism3)" stroke-width="1.5"/>
-          <path d="M13 15H25L27 13H15L13 15ZM13 21H27L25 19H11L13 21ZM15 27H27L25 25H13L15 27Z" fill="#d8ff2e"/>
-          <defs><linearGradient id="prism3" x1="0" y1="40" x2="40" y2="0"><stop stop-color="#22c55e"/><stop offset="0.5" stop-color="#d8ff2e"/><stop offset="1" stop-color="#38bdf8"/></linearGradient></defs>
-        </svg>
-      </div>
-    </div>
-    <div class="coin-3d coin-xrp">
-      <div class="coin-face">
-        <svg viewBox="0 0 40 40" fill="none">
-          <circle cx="20" cy="20" r="18" stroke="rgba(255,255,255,0.35)" stroke-width="1.4"/>
-          <path d="M13 13L20 19L27 13M13 27L20 21L27 27" stroke="#f3f6f1" stroke-width="2" stroke-linecap="round"/>
-        </svg>
-      </div>
-    </div>
+    <canvas id="gold-dust-canvas"></canvas>
+    <div class="bg-readability-scrim"></div>
   </div>
 
   <div class="app-shell">
     <!-- Top Glass Navbar -->
-    <header class="topbar">
+    <header class="topbar stagger-item">
       <div class="brand">
         <div class="brand-mark" aria-hidden="true">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-            <path d="M13 2L4 14H11L10 22L20 10H13L13 2Z" fill="#050705" stroke="#050705" stroke-width="1.5" stroke-linejoin="round"/>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+            <path d="M13 2L4 14H11L10 22L20 10H13L13 2Z" fill="#050505" stroke="#050505" stroke-width="1.4" stroke-linejoin="round"/>
           </svg>
         </div>
         <span class="brand-name">Stryke</span>
         <span class="brand-divider"></span>
-        <span class="brand-tag">DELTA RISK GUARD</span>
+        <span class="brand-tag">PRE-TRADE RISK GUARD</span>
       </div>
 
-      <nav class="nav-links" aria-label="Primary">
-        <a href="#pipeline">Flow</a>
-        <a href="#record">Telemetry</a>
-        <a href="#workbench">Workbench</a>
+      <nav class="nav-links" aria-label="Primary navigation">
+        <a href="#pipeline">Overview</a>
+        <a href="#record">Risk Score</a>
+        <a href="#telemetry">Impact</a>
+        <a href="#workbench">Console</a>
+        <a href="#live-markets">Markets</a>
         <a href="/docs" target="_blank">API Docs</a>
       </nav>
 
       <div class="status-cluster">
         <span id="env-badge" class="status-pill">
-          <span class="pulse-dot"></span>
+          <span class="live-pulse-dot"></span>
           <span id="env-text">CONNECTING...</span>
         </span>
-        <span id="dryrun-badge" class="status-pill status-pill-lime">DRY_RUN: TRUE</span>
+        <span id="live-tick-pill" class="status-pill status-pill-live">LIVE FEED &bull; 3s</span>
+        <span id="dryrun-badge" class="status-pill status-pill-gold">DRY_RUN: TRUE</span>
         <span id="auth-badge" class="status-pill status-pill-muted">HMAC: CHECKING</span>
+        <button id="replay-tutorial-btn" type="button" class="btn-glass btn-xs" aria-label="Replay onboarding tutorial">
+          Replay tutorial
+        </button>
       </div>
     </header>
 
-    <!-- Continuous Live Telemetry Marquee -->
-    <div class="marquee-shell" aria-label="Live market telemetry ticker">
-      <div class="marquee-track" id="marquee-track">
-        <span class="marquee-item"><span class="pulse-dot"></span> STRYKE ENGINE ACTIVE &bull; LIVE DELTA EXCHANGE INDIA REST V2</span>
-        <span class="marquee-item" id="mq-btc">BTCUSD • SYNCING LIVE BOOK...</span>
-        <span class="marquee-item" id="mq-risk">PRE-TRADE GUARD • L2 VWAP + 95% VAR + LIQ BUFFER</span>
-        <span class="marquee-item"><span class="pulse-dot"></span> STRYKE ENGINE ACTIVE &bull; LIVE DELTA EXCHANGE INDIA REST V2</span>
-        <span class="marquee-item" id="mq-btc-2">BTCUSD • SYNCING LIVE BOOK...</span>
-        <span class="marquee-item" id="mq-risk-2">PRE-TRADE GUARD • L2 VWAP + 95% VAR + LIQ BUFFER</span>
-      </div>
-    </div>
-
-    <!-- 01 // HERO + ANIMATED SVG EXECUTION FLOW -->
+    <!-- Hero with Open Center Window for Big Bitcoin + Reaching Hands -->
     <section class="hero-grid" id="pipeline">
-      <div class="hero-copy reveal visible">
+      <div class="hero-copy stagger-item">
         <div class="eyebrow-pill">
-          <span class="pulse-dot"></span>
-          LIVE DELTA EXCHANGE INDIA REST V2 &bull; ZERO MOCKS
+          <span class="live-pulse-dot"></span>
+          LIVE DELTA EXCHANGE INDIA REST V2
         </div>
-        <h1><span class="hero-shimmer">The risk guards</span> <br /><span class="hero-accent">run themselves.</span></h1>
+        <h1>Your Capital.<br /><span class="hero-gold">Guarded.</span></h1>
         <p class="hero-sub">
-          Stryke ingests live Delta L2 orderbook depth, volatility, funding, and liquidation buffers—then decides in real time whether to <strong>place</strong>, <strong>resize</strong>, <strong>hedge</strong>, or <strong>block</strong> before funds are risked.
+          Stryke analyzes live Delta L2 orderbook liquidity, volatility, funding, and liquidation buffers in real time—deciding whether to <strong>place</strong>, <strong>resize</strong>, <strong>hedge</strong>, or <strong>block</strong> before capital is exposed.
         </p>
         <div class="hero-actions">
-          <a href="#workbench" class="btn-lime">Launch Risk Check</a>
+          <a href="#workbench" class="btn-gold">Open Risk Console</a>
           <button id="refresh-market-btn" type="button" class="btn-glass">
             <span class="play-tri">▶</span> Sync Live Feed
           </button>
         </div>
         <div class="hero-footnote">
-          Real-time L2 VWAP slippage &bull; 95% 1d Parametric VaR &bull; HMAC-SHA256 signed payloads
+          Auto-streaming every 3s &bull; Real-time L2 VWAP &bull; HMAC-SHA256 signed
         </div>
       </div>
 
-      <!-- Animated Connected Flow Graph Card -->
-      <div class="glass-card pipeline-card reveal visible">
+      <!-- Open focal window so the big golden Bitcoin & reaching hands shine cleanly -->
+      <div class="hero-coin-spacer" aria-hidden="true"></div>
+
+      <!-- Black White-Lit Topology Card -->
+      <div class="glass-card pipeline-card stagger-item">
         <div class="card-kicker">
-          <span>LIVE EXECUTION TOPOLOGY</span>
-          <span id="pipeline-symbol-tag" class="mono-tag">BTCUSD • #27</span>
+          <span>00 // LIVE EXECUTION TOPOLOGY</span>
+          <span id="pipeline-symbol-tag" class="mono-pill">BTCUSD &bull; #27</span>
         </div>
 
         <div class="flow-svg-wrap">
           <svg class="flow-lines" viewBox="0 0 600 180" preserveAspectRatio="none" aria-hidden="true">
             <defs>
-              <linearGradient id="lineGlow" x1="0%" y1="0%" x2="100%" y2="0%">
-                <stop offset="0%" stop-color="rgba(216,255,46,0.18)"/>
-                <stop offset="50%" stop-color="rgba(216,255,46,0.95)"/>
-                <stop offset="100%" stop-color="rgba(216,255,46,0.25)"/>
+              <linearGradient id="goldLineGlow" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="rgba(212,162,76,0.15)"/>
+                <stop offset="50%" stop-color="rgba(245,196,107,0.95)"/>
+                <stop offset="100%" stop-color="rgba(212,162,76,0.2)"/>
               </linearGradient>
             </defs>
-            <!-- Curved connection paths -->
             <path class="flow-track" d="M 145 55 C 200 55, 210 90, 255 90" />
             <path class="flow-track" d="M 145 128 C 200 128, 210 90, 255 90" />
             <path class="flow-track" d="M 345 90 C 395 90, 410 55, 455 55" />
             <path class="flow-track" d="M 345 90 C 395 90, 410 128, 455 128" />
-            <!-- Moving light pulses -->
             <path class="flow-pulse" d="M 145 55 C 200 55, 210 90, 255 90" />
             <path class="flow-pulse delay-1" d="M 145 128 C 200 128, 210 90, 255 90" />
             <path class="flow-pulse delay-2" d="M 345 90 C 395 90, 410 55, 455 55" />
@@ -160,18 +136,18 @@
               </div>
             </div>
 
-            <div class="flow-center-hub" id="flow-hub">
+            <div class="flow-center-hub">
               <div class="hub-ring"></div>
               <div class="hub-core">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-                  <path d="M13 2L4 14H11L10 22L20 10H13L13 2Z" fill="#050705"/>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                  <path d="M13 2L4 14H11L10 22L20 10H13L13 2Z" fill="#050505"/>
                 </svg>
               </div>
               <span class="hub-label" id="flow-var">VaR —</span>
             </div>
 
             <div class="flow-col">
-              <div class="flow-node flow-node-decision" id="flow-decision-node">
+              <div class="flow-node flow-node-decision">
                 <span class="node-step">03 / VERDICT</span>
                 <strong id="flow-verdict">READY</strong>
                 <small id="flow-regime">Awaiting</small>
@@ -194,36 +170,40 @@
       </div>
     </section>
 
-    <!-- 02 // EVERY EVALUATION IS ON THE RECORD (3D PILLARS + RING GAUGE + RISK BARS) -->
-    <section class="record-section reveal" id="record">
+    <!-- 01 // RISK SCORE GAUGE + ANIMATED DROP-LINE WAVE LIQUIDITY & PRICE GRAPH -->
+    <section class="record-section stagger-item" id="record">
       <div class="section-head-row">
         <div>
           <span class="kicker-label">01 // CONTINUOUS OBSERVABILITY</span>
-          <h2>Every evaluation is on the record.</h2>
-          <p class="muted-copy">Live L2 liquidity pillars, circular risk score telemetry, and factor attribution recalculated on every tick.</p>
+          <h2>Pre-trade risk score &amp; live wave telemetry.</h2>
+          <p class="muted-copy">Live Risk Score gauge, Margin / Liquidation Buffer, Funding Pressure, and streaming L2 Depth &amp; Price Wave Graph.</p>
         </div>
         <div class="contract-ribbon">
+          <span class="ribbon-chip">STREAMING 3s</span>
           <span class="ribbon-chip">L2 ORDERBOOK</span>
           <span class="ribbon-chip">95% VAR</span>
-          <span class="ribbon-chip">LIQ BUFFER</span>
           <span class="ribbon-chip">HMAC-SHA256</span>
         </div>
       </div>
 
       <div class="record-bento">
-        <!-- Circular Risk Ring + 4-Factor Breakdown -->
         <article class="glass-card gauge-card">
           <div class="gauge-layout">
             <div class="ring-wrap">
-              <svg class="ring-svg" viewBox="0 0 120 120">
-                <circle class="ring-bg" cx="60" cy="60" r="50" />
-                <circle class="ring-progress" id="risk-ring-arc" cx="60" cy="60" r="50" />
+              <svg class="ring-svg" viewBox="0 0 140 96" aria-label="Risk score gauge">
+                <path class="gauge-track" d="M 20 80 A 50 50 0 0 1 120 80" />
+                <path class="gauge-arc" id="risk-ring-arc" d="M 20 80 A 50 50 0 0 1 120 80" />
+                <g class="gauge-needle" id="risk-needle">
+                  <line x1="70" y1="80" x2="70" y2="34" stroke="#F5F5F7" stroke-width="2.4" stroke-linecap="round"/>
+                  <circle cx="70" cy="80" r="4.5" fill="#F5C46B"/>
+                </g>
               </svg>
-              <div class="ring-center">
+              <div class="ring-center-below">
                 <strong id="risk-score">—</strong>
                 <span>/ 100 RISK</span>
               </div>
             </div>
+
             <div class="factor-bars">
               <div class="factor-row">
                 <div class="factor-head"><span>Liquidity / Slippage</span><strong id="fac-slip-val">—</strong></div>
@@ -245,25 +225,25 @@
           </div>
         </article>
 
-        <!-- Isometric / 3D Glowing L2 Liquidity Pillars -->
-        <article class="glass-card pillars-card">
+        <!-- Glowing Wave Ribbon + Vertical Drop-Line Chart (inspired by Image 1) -->
+        <article class="glass-card chart-card">
           <div class="card-kicker">
-            <span>LIVE L2 DEPTH SPECTRUM (BIDS VS ASKS)</span>
+            <span><span class="live-pulse-dot inline-dot"></span> LIVE L2 LIQUIDITY &amp; PRICE WAVE</span>
             <span id="snap-depth" class="mono-pill">—</span>
           </div>
-          <div class="pillars-stage" id="pillars-stage">
-            <!-- Populated dynamically by JS with 10 glowing live L2 depth bars -->
+          <div class="wave-chart-wrap">
+            <canvas id="liquidity-wave-chart" aria-label="Animated L2 orderbook and price wave chart"></canvas>
           </div>
         </article>
       </div>
     </section>
 
-    <!-- 03 // NUMBERS WE DID NOT HAVE TO EXPLAIN AWAY -->
-    <section class="kpi-section reveal" id="telemetry">
+    <!-- 02 // QUANTIFIED IMPACT -->
+    <section class="kpi-section stagger-item" id="telemetry">
       <div class="section-head-row">
         <div>
           <span class="kicker-label">02 // QUANTIFIED IMPACT</span>
-          <h2>Numbers we did not have to explain away.</h2>
+          <h2>Protection quantified before execution.</h2>
         </div>
         <div class="kpi-verdict-row">
           <span id="decision-badge" class="decision-badge badge-neutral">READY</span>
@@ -274,22 +254,22 @@
       <div class="kpi-grid">
         <article class="glass-card kpi-card">
           <span class="kpi-label">PREVENTED LIQ EXPOSURE</span>
-          <div class="kpi-big kpi-lime" id="val-prevented">—</div>
-          <svg class="sparkline" viewBox="0 0 180 34" preserveAspectRatio="none"><path d="M0 28 Q 35 26, 65 18 T 125 11 T 180 4" fill="none" stroke="#d8ff2e" stroke-width="2"/></svg>
+          <div class="kpi-big kpi-gold" id="val-prevented">—</div>
+          <svg class="sparkline" viewBox="0 0 180 32" preserveAspectRatio="none"><path d="M0 26 Q 35 24, 65 16 T 125 10 T 180 4" fill="none" stroke="#F5C46B" stroke-width="1.8"/></svg>
           <p class="kpi-foot" id="snap-symbol">—</p>
         </article>
 
         <article class="glass-card kpi-card">
           <span class="kpi-label">SAFER ORDER VOLUME</span>
           <div class="kpi-big" id="val-volume">—</div>
-          <svg class="sparkline" viewBox="0 0 180 34" preserveAspectRatio="none"><path d="M0 20 Q 45 10, 90 16 T 180 8" fill="none" stroke="rgba(255,255,255,0.45)" stroke-width="1.8"/></svg>
+          <svg class="sparkline" viewBox="0 0 180 32" preserveAspectRatio="none"><path d="M0 20 Q 45 10, 90 15 T 180 8" fill="none" stroke="rgba(245,245,247,0.48)" stroke-width="1.6"/></svg>
           <p class="kpi-foot">Notional: <span id="val-notional">—</span></p>
         </article>
 
         <article class="glass-card kpi-card">
           <span class="kpi-label">1-DAY 95% VAR SAVED</span>
           <div class="kpi-big" id="val-var">—</div>
-          <svg class="sparkline" viewBox="0 0 180 34" preserveAspectRatio="none"><path d="M0 30 Q 50 22, 100 14 T 180 6" fill="none" stroke="#38bdf8" stroke-width="1.8"/></svg>
+          <svg class="sparkline" viewBox="0 0 180 32" preserveAspectRatio="none"><path d="M0 28 Q 50 20, 100 13 T 180 5" fill="none" stroke="#D4A24C" stroke-width="1.6"/></svg>
           <p class="kpi-foot">Slippage Saved: <span id="val-slip-foot">—</span></p>
         </article>
 
@@ -302,9 +282,9 @@
       </div>
     </section>
 
-    <!-- 04 // INTERACTIVE WORKBENCH -->
-    <main class="workbench-grid reveal" id="workbench">
-      <section class="glass-card control-panel">
+    <!-- 03 // ORDER PARAMETERS + 04 // PLAIN-LANGUAGE REASONING -->
+    <main class="workbench-grid stagger-item" id="workbench">
+      <section class="glass-card control-panel" id="tour-order-anchor">
         <div class="panel-header">
           <div>
             <span class="kicker-label">03 // ORDER PARAMETERS</span>
@@ -313,11 +293,13 @@
           <span id="snap-mark" class="mono-pill">—</span>
         </div>
 
-        <div class="quick-symbols">
-          <button class="sym-chip active" data-symbol="BTCUSD" type="button">BTCUSD</button>
-          <button class="sym-chip" data-symbol="ETHUSD" type="button">ETHUSD</button>
-          <button class="sym-chip" data-symbol="SOLUSD" type="button">SOLUSD</button>
-          <button class="sym-chip" data-symbol="XRPUSD" type="button">XRPUSD</button>
+        <div id="tour-market-anchor">
+          <div class="quick-symbols">
+            <button class="sym-chip active" data-symbol="BTCUSD" type="button">BTCUSD</button>
+            <button class="sym-chip" data-symbol="ETHUSD" type="button">ETHUSD</button>
+            <button class="sym-chip" data-symbol="SOLUSD" type="button">SOLUSD</button>
+            <button class="sym-chip" data-symbol="XRPUSD" type="button">XRPUSD</button>
+          </div>
         </div>
 
         <form id="evaluate-form" class="form-stack">
@@ -409,20 +391,23 @@
             </div>
           </div>
 
-          <button id="evaluate-btn" type="submit" class="btn-lime btn-full">
+          <button id="evaluate-btn" type="submit" class="btn-gold btn-full">
             Evaluate Pre-Trade Risk on Live Delta Book
           </button>
         </form>
       </section>
 
       <section class="results-column">
-        <article class="glass-card">
+        <article class="glass-card" id="tour-reasoning-anchor">
           <div class="panel-header">
             <div>
               <span class="kicker-label">04 // PLAIN-LANGUAGE REASONING</span>
               <h3>Risk Guard Explanation</h3>
             </div>
-            <span id="ob-updated" class="mono-pill">—</span>
+            <div class="status-banner-wrap">
+              <span id="status-banner-pill" class="status-banner status-banner-neutral">READY</span>
+              <span id="ob-updated" class="mono-pill">—</span>
+            </div>
           </div>
           <p id="explanation-text" class="explanation-box">
             Evaluating live Delta Exchange market conditions...
@@ -493,8 +478,52 @@
         </div>
       </section>
     </main>
+
+    <!-- 05 // BOTTOM LIVE CRYPTO BOXES & MARKET OVERVIEW TABLE (inspired by Image 3) -->
+    <section class="market-bottom-section stagger-item" id="live-markets">
+      <div class="section-head-row">
+        <div>
+          <span class="kicker-label">05 // LIVE CRYPTO UPDATES</span>
+          <h2>Active Delta Exchange Markets.</h2>
+          <p class="muted-copy">Live prices and funding fetched directly from Delta Exchange India. Click any card or row to load into the Risk Console.</p>
+        </div>
+        <span id="market-last-sync" class="mono-pill">SYNCING...</span>
+      </div>
+
+      <div class="live-coin-cards" id="live-coin-cards">
+        <!-- Populated dynamically with live top 4 contracts -->
+      </div>
+
+      <article class="glass-card market-table-card">
+        <div class="panel-header">
+          <div>
+            <span class="kicker-label">LIVE UPDATES</span>
+            <h3>Market Overview</h3>
+          </div>
+          <span class="mono-pill">PERPETUAL FUTURES</span>
+        </div>
+        <div class="table-scroll">
+          <table class="market-table">
+            <thead>
+              <tr>
+                <th>No</th>
+                <th>Contract</th>
+                <th>Mark Price</th>
+                <th>Spot Index</th>
+                <th>8h Funding</th>
+                <th>24h Turnover</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="market-overview-tbody">
+              <!-- Populated dynamically from /api/products -->
+            </tbody>
+          </table>
+        </div>
+      </article>
+    </section>
   </div>
 
-  <script src="/static/app.js"></script>
+  <script type="module" src="/static/app.js"></script>
 </body>
 </html>

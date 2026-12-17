@@ -1,159 +1,19 @@
+import { initParallaxBackground } from "/static/components/Background/ParallaxBackground.js";
+import { initOnboardingTutorial } from "/static/components/Tutorial/OnboardingTutorial.js";
+
 const state = {
   side: "buy",
   lastPayloadJson: "{}",
-  mouseX: 0.5,
-  mouseY: 0.25,
-  smoothX: 0.5,
-  smoothY: 0.25,
-  surgeEnergy: 0.0,
+  lastEvaluationData: null,
+  liveSeries: [],
+  lastSnapshot: null,
+  isTourActive: false,
 };
-
-/* --- Dynamic 60fps Aurora Lightwave + Luminous Particle Canvas --- */
-(function initAuroraCanvas() {
-  const canvas = document.getElementById("aurora-canvas");
-  if (!canvas) return;
-  const ctx = canvas.getContext("2d");
-  let width = 0;
-  let height = 0;
-  let t = 0;
-
-  const resize = () => {
-    width = canvas.width = window.innerWidth;
-    height = canvas.height = window.innerHeight;
-  };
-  resize();
-  window.addEventListener("resize", resize);
-  window.addEventListener("mousemove", (e) => {
-    state.mouseX = e.clientX / Math.max(1, window.innerWidth);
-    state.mouseY = e.clientY / Math.max(1, window.innerHeight);
-  });
-
-  const strands = Array.from({ length: 14 }, (_, i) => ({
-    offset: i * 0.42,
-    amp: 48 + i * 12,
-    speed: 0.012 + i * 0.0018,
-    alpha: 0.065 + (1 - i / 15) * 0.14,
-    width: 1.4 + (i % 4) * 0.9,
-    hue: i % 3 === 0 ? "56, 189, 248" : "216, 255, 46",
-  }));
-
-  const particles = Array.from({ length: 65 }, (_, i) => ({
-    x: (i * 0.6180339) % 1,
-    y: (i * 0.381966) % 1,
-    vx: 0.00025 + (i % 5) * 0.00011,
-    vy: -0.00012 + ((i % 7) - 3) * 0.00005,
-    r: 1.1 + (i % 3) * 0.9,
-    alpha: 0.25 + (i % 4) * 0.16,
-  }));
-
-  function draw() {
-    ctx.clearRect(0, 0, width, height);
-
-    state.smoothX += (state.mouseX - state.smoothX) * 0.06;
-    state.smoothY += (state.mouseY - state.smoothY) * 0.06;
-    state.surgeEnergy *= 0.96;
-
-    // Volumetric dual-aurora glow blobs
-    ctx.globalCompositeOperation = "lighter";
-    const gx1 = width * (0.74 + (state.smoothX - 0.5) * 0.14);
-    const gy1 = height * (0.24 + (state.smoothY - 0.5) * 0.12) + Math.sin(t * 0.7) * 28;
-    const g1 = ctx.createRadialGradient(gx1, gy1, 20, gx1, gy1, width * 0.58);
-    g1.addColorStop(0, `rgba(216, 255, 46, ${0.24 + state.surgeEnergy * 0.18})`);
-    g1.addColorStop(0.45, "rgba(132, 204, 22, 0.09)");
-    g1.addColorStop(1, "rgba(0, 0, 0, 0)");
-    ctx.fillStyle = g1;
-    ctx.fillRect(0, 0, width, height);
-
-    const gx2 = width * (0.22 + Math.cos(t * 0.45) * 0.08);
-    const gy2 = height * (0.68 + Math.sin(t * 0.5) * 0.08);
-    const g2 = ctx.createRadialGradient(gx2, gy2, 10, gx2, gy2, width * 0.44);
-    g2.addColorStop(0, "rgba(34, 197, 94, 0.12)");
-    g2.addColorStop(0.5, "rgba(56, 189, 248, 0.05)");
-    g2.addColorStop(1, "rgba(0, 0, 0, 0)");
-    ctx.fillStyle = g2;
-    ctx.fillRect(0, 0, width, height);
-
-    // Sweeping luminous ribbon waves
-    const speedBoost = 1 + state.surgeEnergy * 2.2;
-    strands.forEach((s, idx) => {
-      ctx.beginPath();
-      const baseY = height * (0.1 + idx * 0.052);
-      for (let x = 0; x <= width; x += 24) {
-        const wave =
-          Math.sin(x * 0.0034 + t * (1.2 + s.speed * 45) + s.offset) * s.amp +
-          Math.cos(x * 0.0019 - t * 0.85 + idx) * 28;
-        const tilt = (x / Math.max(1, width)) * height * 0.22;
-        const y = baseY + wave - tilt * 0.36 + (state.smoothY - 0.5) * 32;
-        if (x === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
-      }
-      ctx.strokeStyle = `rgba(${s.hue}, ${Math.min(0.45, s.alpha + state.surgeEnergy * 0.12)})`;
-      ctx.lineWidth = s.width;
-      ctx.stroke();
-    });
-
-    // Flowing luminous particle stream
-    particles.forEach((p) => {
-      p.x = (p.x + p.vx * speedBoost) % 1;
-      p.y = (p.y + p.vy * speedBoost + 1) % 1;
-      const px = p.x * width;
-      const py = p.y * height;
-      ctx.beginPath();
-      ctx.arc(px, py, p.r, 0, Math.PI * 2);
-      ctx.fillStyle = `rgba(216, 255, 46, ${p.alpha})`;
-      ctx.fill();
-    });
-
-    ctx.globalCompositeOperation = "source-over";
-    t += 0.018 * speedBoost;
-    requestAnimationFrame(draw);
-  }
-  requestAnimationFrame(draw);
-})();
-
-/* --- Interactive Cursor Spotlight + Subtle Tilt on Display Cards --- */
-(function initCardEffects() {
-  document.querySelectorAll(".glass-card").forEach((card) => {
-    const isInteractiveForm = card.classList.contains("control-panel");
-    card.addEventListener("mousemove", (e) => {
-      const rect = card.getBoundingClientRect();
-      const x = e.clientX - rect.left;
-      const y = e.clientY - rect.top;
-      card.style.setProperty("--mx", `${x}px`);
-      card.style.setProperty("--my", `${y}px`);
-      if (!isInteractiveForm) {
-        const rx = ((y / rect.height) - 0.5) * -3.2;
-        const ry = ((x / rect.width) - 0.5) * 3.2;
-        card.style.transform = `perspective(900px) rotateX(${rx}deg) rotateY(${ry}deg) translateY(-2px)`;
-      }
-    });
-    card.addEventListener("mouseleave", () => {
-      if (!isInteractiveForm) card.style.transform = "";
-    });
-  });
-})();
-
-/* --- Scroll Reveal Observer --- */
-(function initReveal() {
-  const elsReveal = document.querySelectorAll(".reveal");
-  if (!("IntersectionObserver" in window)) {
-    elsReveal.forEach((el) => el.classList.add("visible"));
-    return;
-  }
-  const io = new IntersectionObserver(
-    (entries) => {
-      entries.forEach((entry) => {
-        if (entry.isIntersecting) entry.target.classList.add("visible");
-      });
-    },
-    { threshold: 0.08 }
-  );
-  elsReveal.forEach((el) => io.observe(el));
-})();
 
 const els = {
   envBadge: document.getElementById("env-badge"),
   envText: document.getElementById("env-text"),
+  liveTickPill: document.getElementById("live-tick-pill"),
   dryrunBadge: document.getElementById("dryrun-badge"),
   authBadge: document.getElementById("auth-badge"),
   symbolInput: document.getElementById("symbol-input"),
@@ -188,17 +48,36 @@ const fmtPrice = (n) =>
     ? "$" + n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 4 })
     : "—";
 
-function triggerSignalSurge() {
-  state.surgeEnergy = 1.0;
-  const card = document.querySelector(".pipeline-card");
-  if (card) {
-    card.classList.add("surge");
-    setTimeout(() => card.classList.remove("surge"), 700);
-  }
+const fmtCompact = (n) => {
+  if (typeof n !== "number" || !Number.isFinite(n)) return "—";
+  if (n >= 1e9) return `$${(n / 1e9).toFixed(2)}B`;
+  if (n >= 1e6) return `$${(n / 1e6).toFixed(2)}M`;
+  if (n >= 1e3) return `$${(n / 1e3).toFixed(1)}K`;
+  return fmtUsd(n);
+};
+
+function mapVerdictLabel(decision) {
+  if (decision === "PLACE") return "APPROVED (PLACE)";
+  if (decision === "RESIZE") return "REDUCED (RESIZE)";
+  if (decision === "HEDGE") return "HEDGED (HEDGE)";
+  if (decision === "BLOCK") return "BLOCKED (BLOCK)";
+  return decision;
 }
 
-function animateNumber(el, target, formatter, duration = 520) {
+function pulseLiveDots() {
+  document.querySelectorAll(".live-pulse-dot").forEach((dot) => {
+    dot.classList.add("is-tick");
+    setTimeout(() => dot.classList.remove("is-tick"), 360);
+  });
+}
+
+function animateNumber(el, target, formatter, duration = 340) {
   if (!el || !Number.isFinite(target)) return;
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    el.textContent = formatter(target);
+    el.dataset.num = String(target);
+    return;
+  }
   const start = parseFloat(el.dataset.num || "0") || 0;
   el.dataset.num = String(target);
   const startTime = performance.now();
@@ -212,6 +91,203 @@ function animateNumber(el, target, formatter, duration = 520) {
   requestAnimationFrame(tick);
 }
 
+/* ==========================================================================
+   Animated Glowing Wave-Ribbon + Vertical Drop-Line Chart (Image 1 style)
+   Combines live L2 orderbook cumulative depth / price curve + continuous motion
+   ========================================================================== */
+(function initWaveDropChart() {
+  const canvas = document.getElementById("liquidity-wave-chart");
+  if (!canvas) return;
+  const ctx = canvas.getContext("2d");
+  const prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let phase = 0;
+
+  function resize() {
+    const rect = canvas.parentElement.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.max(300, Math.floor(rect.width * dpr));
+    canvas.height = Math.max(150, Math.floor(rect.height * dpr));
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  resize();
+  window.addEventListener("resize", resize, { passive: true });
+
+  function getPoints(w, h) {
+    const snap = state.lastSnapshot;
+    const bids = (snap?.top_bids || []).slice(0, 10).reverse();
+    const asks = (snap?.top_asks || []).slice(0, 10);
+    const combined = [
+      ...bids.map((b) => ({ price: b.price, vol: b.cumulative_size, side: "bid" })),
+      ...asks.map((a) => ({ price: a.price, vol: a.cumulative_size, side: "ask" })),
+    ];
+
+    if (combined.length < 6) {
+      // Initial fallback shape until first /api/evaluate resolves
+      return Array.from({ length: 24 }, (_, i) => ({
+        x: 24 + (i / 23) * (w - 56),
+        y: h - 26 - (i / 23) * (h - 68) - Math.sin(i * 0.6) * 8,
+        label: null,
+      }));
+    }
+
+    // Build smooth rising cumulative liquidity / price profile with live micro-oscillation
+    const maxVol = Math.max(1, ...combined.map((c) => c.vol));
+    const sorted = [...combined].sort((a, b) => a.price - b.price);
+    const padL = 22;
+    const padR = 34;
+    const padT = 30;
+    const padB = 26;
+    const usableW = w - padL - padR;
+    const usableH = h - padT - padB;
+
+    // Resample to 34 crisp vertical drop-line columns
+    const cols = 34;
+    const pts = [];
+    for (let i = 0; i < cols; i++) {
+      const t = i / (cols - 1);
+      const srcIdx = Math.min(sorted.length - 1, Math.floor(t * (sorted.length - 1)));
+      const item = sorted[srcIdx];
+      // Rising energy curve blending normalized L2 depth & price progression
+      const depthNorm = item.vol / maxVol;
+      const baseCurve = Math.pow(t, 0.85) * 0.68 + depthNorm * 0.32;
+      const breathe = prefersReduced ? 0 : Math.sin(phase * 1.6 + i * 0.32) * 3.2;
+      const x = padL + t * usableW;
+      const y = h - padB - Math.min(1, Math.max(0.06, baseCurve)) * usableH + breathe;
+      pts.push({
+        x,
+        y,
+        price: item.price,
+        vol: item.vol,
+      });
+    }
+    return pts;
+  }
+
+  function drawFrame() {
+    if (!document.hidden) {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const w = rect.width || 520;
+      const h = rect.height || 175;
+      ctx.clearRect(0, 0, w, h);
+
+      // 1. Flowing translucent wave-ribbons behind the curve (Image 1 atmosphere in white + warm gold)
+      for (let r = 0; r < 3; r++) {
+        ctx.beginPath();
+        for (let x = 0; x <= w; x += 14) {
+          const y =
+            h * (0.48 + r * 0.08) -
+            (x / Math.max(1, w)) * h * 0.25 +
+            Math.sin(x * 0.012 + phase * (0.9 + r * 0.25) + r * 1.3) * (16 + r * 6);
+          if (x === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.lineTo(w, h);
+        ctx.lineTo(0, h);
+        ctx.closePath();
+        const rGrad = ctx.createLinearGradient(0, 0, w, h);
+        rGrad.addColorStop(0, r === 0 ? "rgba(245, 196, 107, 0.07)" : "rgba(255, 255, 255, 0.035)");
+        rGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
+        ctx.fillStyle = rGrad;
+        ctx.fill();
+      }
+
+      const pts = getPoints(w, h);
+      const baseLineY = h - 22;
+
+      // 2. Vertical drop-lines beneath the glowing curve (signature Image 1 look)
+      for (let i = 0; i < pts.length; i++) {
+        const p = pts[i];
+        const lGrad = ctx.createLinearGradient(p.x, p.y, p.x, baseLineY);
+        lGrad.addColorStop(0, "rgba(245, 196, 107, 0.72)");
+        lGrad.addColorStop(0.6, "rgba(212, 162, 76, 0.22)");
+        lGrad.addColorStop(1, "rgba(255, 255, 255, 0.02)");
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y);
+        ctx.lineTo(p.x, baseLineY);
+        ctx.strokeStyle = lGrad;
+        ctx.lineWidth = 1.3;
+        ctx.stroke();
+      }
+
+      // 3. Soft translucent area glow under spline
+      ctx.beginPath();
+      ctx.moveTo(pts[0].x, baseLineY);
+      pts.forEach((p) => ctx.lineTo(p.x, p.y));
+      ctx.lineTo(pts[pts.length - 1].x, baseLineY);
+      ctx.closePath();
+      const areaGrad = ctx.createLinearGradient(0, 20, 0, baseLineY);
+      areaGrad.addColorStop(0, "rgba(245, 196, 107, 0.24)");
+      areaGrad.addColorStop(1, "rgba(245, 196, 107, 0)");
+      ctx.fillStyle = areaGrad;
+      ctx.fill();
+
+      // 4. Glowing main spline curve
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(pts[0].x, pts[0].y);
+      for (let i = 1; i < pts.length - 1; i++) {
+        const xc = (pts[i].x + pts[i + 1].x) / 2;
+        const yc = (pts[i].y + pts[i + 1].y) / 2;
+        ctx.quadraticCurveTo(pts[i].x, pts[i].y, xc, yc);
+      }
+      const last = pts[pts.length - 1];
+      ctx.lineTo(last.x, last.y);
+      ctx.strokeStyle = "#F5C46B";
+      ctx.lineWidth = 2.6;
+      ctx.shadowColor = "rgba(245, 196, 107, 0.9)";
+      ctx.shadowBlur = 14;
+      ctx.stroke();
+      ctx.restore();
+
+      // 5. Traveling light pulse dot along the curve
+      if (!prefersReduced) {
+        const prog = (phase * 0.28) % 1;
+        const idxFloat = prog * (pts.length - 1);
+        const idx = Math.min(pts.length - 2, Math.floor(idxFloat));
+        const frac = idxFloat - idx;
+        const tx = pts[idx].x + (pts[idx + 1].x - pts[idx].x) * frac;
+        const ty = pts[idx].y + (pts[idx + 1].y - pts[idx].y) * frac;
+        ctx.beginPath();
+        ctx.arc(tx, ty, 3.6, 0, Math.PI * 2);
+        ctx.fillStyle = "#FFFFFF";
+        ctx.shadowColor = "#F5C46B";
+        ctx.shadowBlur = 14;
+        ctx.fill();
+        ctx.shadowBlur = 0;
+      }
+
+      // 6. Glowing tip beacon + floating live price callout labels (like Image 1)
+      ctx.beginPath();
+      ctx.arc(last.x, last.y, 4.5, 0, Math.PI * 2);
+      ctx.fillStyle = "#FFFFFF";
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(last.x, last.y, 9 + Math.sin(phase * 3) * 2.5, 0, Math.PI * 2);
+      ctx.strokeStyle = "rgba(245, 196, 107, 0.65)";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      // Callout labels along the curve
+      ctx.font = '600 10px "JetBrains Mono", monospace';
+      ctx.textAlign = "center";
+      const markers = [Math.floor(pts.length * 0.28), Math.floor(pts.length * 0.62), pts.length - 1];
+      markers.forEach((mIdx, k) => {
+        const mp = pts[mIdx];
+        if (!mp || !mp.price) return;
+        const text = k === 2 ? `LIVE ${fmtPrice(state.lastSnapshot?.mark_price || mp.price)}` : fmtPrice(mp.price);
+        ctx.fillStyle = k === 2 ? "#F5C46B" : "rgba(245, 245, 247, 0.85)";
+        const lx = k === 2 ? Math.min(w - 58, mp.x - 10) : mp.x;
+        const ly = Math.max(15, mp.y - 11);
+        ctx.fillText(text, lx, ly);
+      });
+
+      if (!prefersReduced) phase += 0.025;
+    }
+    requestAnimationFrame(drawFrame);
+  }
+  requestAnimationFrame(drawFrame);
+})();
+
 async function loadHealth() {
   try {
     const res = await fetch("/health");
@@ -219,10 +295,10 @@ async function loadHealth() {
     const host = new URL(data.delta_base_url).host;
     els.envText.textContent = `LIVE: ${host}`;
     els.dryrunBadge.textContent = data.dry_run ? "DRY_RUN: TRUE" : "DRY_RUN: FALSE (LIVE)";
-    els.dryrunBadge.className = data.dry_run ? "status-pill status-pill-lime" : "status-pill status-pill-danger";
+    els.dryrunBadge.className = data.dry_run ? "status-pill status-pill-gold" : "status-pill status-pill-danger";
     els.authBadge.textContent = data.delta_credentials_configured ? "HMAC: SIGNED" : "HMAC: PUBLIC MODE";
     els.authBadge.className = data.delta_credentials_configured
-      ? "status-pill status-pill-lime"
+      ? "status-pill status-pill-gold"
       : "status-pill status-pill-muted";
     document.getElementById("flow-hmac-mini").textContent = data.delta_credentials_configured
       ? "HMAC-SHA256 Ready"
@@ -241,10 +317,82 @@ async function loadProducts() {
     els.symbolDatalist.innerHTML = products
       .map((p) => `<option value="${p.symbol}">${p.description} ($${p.mark_price})</option>`)
       .join("");
+    renderBottomMarkets(products);
   } catch (_) {}
 }
 
+function renderBottomMarkets(products) {
+  const cardsEl = document.getElementById("live-coin-cards");
+  const tbodyEl = document.getElementById("market-overview-tbody");
+  const syncEl = document.getElementById("market-last-sync");
+  if (!cardsEl || !tbodyEl || !Array.isArray(products)) return;
+
+  if (syncEl) {
+    syncEl.textContent = `SYNCED • ${new Date().toLocaleTimeString()}`;
+  }
+
+  // Top 4 live contracts as Image-3 style black white-lit coin cards
+  const top4 = products.slice(0, 4);
+  cardsEl.innerHTML = top4
+    .map((p) => {
+      const code = p.symbol.replace(/USD.*$/, "").slice(0, 4);
+      const pos = p.funding_rate_8h_pct >= 0;
+      return `
+        <article class="glass-card coin-update-card" data-load-symbol="${p.symbol}">
+          <div class="coin-card-top">
+            <div class="coin-id">
+              <div class="coin-badge">${code}</div>
+              <div>
+                <strong>${p.symbol}</strong>
+                <span>${p.description}</span>
+              </div>
+            </div>
+            <span class="funding-pill ${pos ? "funding-pos" : "funding-neg"}">
+              ${pos ? "+" : ""}${p.funding_rate_8h_pct.toFixed(4)}%
+            </span>
+          </div>
+          <div class="coin-price-big">${fmtPrice(p.mark_price)}</div>
+          <div class="coin-card-foot">
+            <span>Spot ${fmtPrice(p.spot_price)}</span>
+            <span>Vol ${fmtCompact(p.turnover_usd)}</span>
+          </div>
+        </article>`;
+    })
+    .join("");
+
+  tbodyEl.innerHTML = products
+    .slice(0, 8)
+    .map((p, idx) => {
+      const pos = p.funding_rate_8h_pct >= 0;
+      return `
+        <tr data-load-symbol="${p.symbol}">
+          <td>#${idx + 1}</td>
+          <td><strong>${p.symbol}</strong> <span style="color:var(--text-muted)">${p.description}</span></td>
+          <td>${fmtPrice(p.mark_price)}</td>
+          <td>${fmtPrice(p.spot_price)}</td>
+          <td><span class="funding-pill ${pos ? "funding-pos" : "funding-neg"}">${pos ? "+" : ""}${p.funding_rate_8h_pct.toFixed(4)}%</span></td>
+          <td>${fmtCompact(p.turnover_usd)}</td>
+          <td><button type="button" class="btn-glass btn-xs">Analyze</button></td>
+        </tr>`;
+    })
+    .join("");
+
+  document.querySelectorAll("[data-load-symbol]").forEach((el) => {
+    el.addEventListener("click", async () => {
+      const sym = el.dataset.loadSymbol;
+      if (!sym) return;
+      els.symbolInput.value = sym;
+      document.querySelectorAll(".sym-chip").forEach((b) => {
+        b.classList.toggle("active", b.dataset.symbol === sym);
+      });
+      document.getElementById("workbench")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      await runEvaluation();
+    });
+  });
+}
+
 function renderSnapshot(snap) {
+  state.lastSnapshot = snap;
   document.getElementById("snap-symbol").textContent = `${snap.symbol} (#${snap.product_id})`;
   document.getElementById("pipeline-symbol-tag").textContent = `${snap.symbol} • #${snap.product_id}`;
   document.getElementById("snap-mark").textContent = `Mark ${fmtPrice(snap.mark_price)}`;
@@ -261,35 +409,7 @@ function renderSnapshot(snap) {
   document.getElementById("flow-spot-mini").textContent = `Spot ${fmtPrice(snap.spot_price)}`;
   document.getElementById("flow-depth").textContent = `Ask 1%: ${fmtUsd(snap.ask_depth_1pct_usd)}`;
 
-  const mqBtcText = `${snap.symbol} MARK ${fmtPrice(snap.mark_price)} • SPREAD ${snap.spread_bps.toFixed(2)} bps • 1D VOL ${snap.estimated_daily_vol_pct.toFixed(2)}% • FUNDING ${snap.funding_rate_8h_pct >= 0 ? "+" : ""}${snap.funding_rate_8h_pct.toFixed(4)}%`;
-  const mq1 = document.getElementById("mq-btc");
-  const mq2 = document.getElementById("mq-btc-2");
-  if (mq1) mq1.textContent = mqBtcText;
-  if (mq2) mq2.textContent = mqBtcText;
-
   renderOrderbook(snap);
-  renderPillars(snap);
-}
-
-function renderPillars(snap) {
-  const stage = document.getElementById("pillars-stage");
-  if (!stage) return;
-  const bids = (snap.top_bids || []).slice(0, 5).reverse();
-  const asks = (snap.top_asks || []).slice(0, 5);
-  const all = [
-    ...bids.map((b) => ({ side: "bid", size: b.size, price: b.price })),
-    ...asks.map((a) => ({ side: "ask", size: a.size, price: a.price })),
-  ];
-  const maxS = Math.max(1, ...all.map((x) => x.size));
-  stage.innerHTML = all
-    .map((lvl) => {
-      const pct = Math.max(14, Math.round((lvl.size / maxS) * 92));
-      return `<div class="pillar-col" title="${lvl.side.toUpperCase()} ${lvl.size.toLocaleString()} @ ${lvl.price}">
-        <div class="pillar-bar ${lvl.side}" style="height:${pct}%"></div>
-        <span class="pillar-lbl">${lvl.side === "bid" ? "B" : "A"}</span>
-      </div>`;
-    })
-    .join("");
 }
 
 function renderOrderbook(snap) {
@@ -335,7 +455,7 @@ function updateRiskBreakdown(reqSlipCap, reqVarCap, snap, sig) {
     const val = document.getElementById(valId);
     if (bar) {
       bar.style.width = `${Math.max(6, pct)}%`;
-      bar.style.backgroundColor = pct >= 75 ? "var(--block)" : pct >= 45 ? "var(--resize)" : "var(--lime)";
+      bar.style.backgroundColor = pct >= 75 ? "var(--danger)" : pct >= 45 ? "var(--caution)" : "var(--safe)";
     }
     if (val) val.textContent = label;
   };
@@ -346,36 +466,43 @@ function updateRiskBreakdown(reqSlipCap, reqVarCap, snap, sig) {
   setBar("fac-fund-bar", "fac-fund-val", fundPct, `${snap.annualized_funding_pct.toFixed(1)}% ann`);
 }
 
-function renderEvaluation(data) {
-  triggerSignalSurge();
+function renderEvaluation(data, isDemo = false) {
+  if (!isDemo) {
+    state.lastEvaluationData = data;
+  }
   renderSnapshot(data.market_snapshot);
 
   const badge = document.getElementById("decision-badge");
   badge.textContent = data.decision;
   badge.className = `decision-badge badge-${data.decision}`;
 
+  const banner = document.getElementById("status-banner-pill");
+  if (banner) {
+    banner.textContent = mapVerdictLabel(data.decision);
+    banner.className = `status-banner status-banner-${data.decision} is-flash`;
+    setTimeout(() => banner.classList.remove("is-flash"), 280);
+  }
+
   const sig = data.detected_signal;
   document.getElementById("regime-tag").textContent = sig.regime;
   animateNumber(document.getElementById("risk-score"), sig.risk_score, (v) => v.toFixed(1));
 
-  const mqRiskText = `VERDICT: ${data.decision} • RISK SCORE ${sig.risk_score.toFixed(1)}/100 • 1D VAR ${fmtUsd(sig.parametric_var_95_usd)} • LIQ BUFFER ${sig.liquidation_distance_pct.toFixed(2)}%`;
-  const mr1 = document.getElementById("mq-risk");
-  const mr2 = document.getElementById("mq-risk-2");
-  if (mr1) mr1.textContent = mqRiskText;
-  if (mr2) mr2.textContent = mqRiskText;
-
   const arc = document.getElementById("risk-ring-arc");
+  const needle = document.getElementById("risk-needle");
+  const clamped = Math.max(0, Math.min(100, sig.risk_score));
+  const strokeColor = clamped >= 75 ? "var(--danger)" : clamped >= 45 ? "var(--caution)" : "var(--safe)";
   if (arc) {
-    const offset = 314.16 * (1 - Math.min(100, sig.risk_score) / 100);
-    arc.style.strokeDashoffset = String(offset);
-    arc.style.stroke =
-      sig.risk_score >= 75 ? "var(--block)" : sig.risk_score >= 45 ? "var(--resize)" : "var(--lime)";
+    arc.style.strokeDashoffset = String(157.08 * (1 - clamped / 100));
+    arc.style.stroke = strokeColor;
+  }
+  if (needle) {
+    const deg = -90 + (clamped / 100) * 180;
+    needle.style.transform = `rotate(${deg.toFixed(1)}deg)`;
   }
 
   const bar = document.getElementById("risk-bar-fill");
-  bar.style.width = `${Math.min(100, sig.risk_score)}%`;
-  bar.style.backgroundColor =
-    sig.risk_score >= 75 ? "var(--block)" : sig.risk_score >= 45 ? "var(--resize)" : "var(--lime)";
+  bar.style.width = `${clamped}%`;
+  bar.style.backgroundColor = strokeColor;
 
   document.getElementById("flow-var").textContent = `VaR ${fmtUsd(sig.parametric_var_95_usd)}`;
   document.getElementById("flow-slip").textContent = `Slip ${sig.orderbook_slippage_bps.toFixed(2)} bps`;
@@ -440,7 +567,7 @@ async function fetchLiveMarketOnly() {
     throw new Error(err.error || `Failed to load ${symbol}`);
   }
   const data = await res.json();
-  triggerSignalSurge();
+  pulseLiveDots();
   renderSnapshot(data.market_snapshot);
 }
 
@@ -477,6 +604,7 @@ async function runEvaluation() {
     if (!res.ok) {
       throw new Error(data.error || data.detail || "Evaluation failed");
     }
+    pulseLiveDots();
     renderEvaluation(data);
   } catch (err) {
     document.getElementById("explanation-text").textContent = `Error: ${err.message}`;
@@ -485,6 +613,91 @@ async function runEvaluation() {
     els.evaluateBtn.textContent = "Evaluate Pre-Trade Risk on Live Delta Book";
   }
 }
+
+/* Continuous 3s Live Market Feed Polling (keeps API visibly active without overwriting scenario inputs) */
+function startLiveStreamLoop() {
+  setInterval(async () => {
+    if (document.hidden || state.isTourActive) return;
+    // Do not overwrite user's simulated stress-test snapshot while scenario overrides are active
+    const hasScenario =
+      (parseFloat(els.volShockInput.value) || 0) !== 0 ||
+      (parseFloat(els.liqHaircutInput.value) || 0) !== 0 ||
+      els.fundingOverrideInput.value.trim() !== "" ||
+      (parseFloat(els.priceShockInput.value) || 0) !== 0;
+    if (hasScenario) return;
+    try {
+      await fetchLiveMarketOnly();
+      if (els.liveTickPill) {
+        els.liveTickPill.textContent = `LIVE • ${new Date().toLocaleTimeString()}`;
+      }
+    } catch (_) {}
+  }, 3000);
+
+  setInterval(async () => {
+    if (document.hidden || state.isTourActive) return;
+    await loadProducts();
+  }, 12000);
+}
+
+/* Isolated demo hooks for Onboarding Tutorial (never executes live orders) */
+const tutorialHooks = {
+  captureUserState: () => {
+    state.isTourActive = true;
+    return {
+      symbol: els.symbolInput.value,
+      side: state.side,
+      size: els.sizeInput.value,
+      leverage: els.leverageInput.value,
+      equity: els.equityInput.value,
+      evaluation: state.lastEvaluationData,
+    };
+  },
+  applyDemoPreview: ({ symbol, side, size, leverage }) => {
+    els.symbolInput.value = symbol;
+    els.sizeInput.value = size;
+    els.leverageInput.value = leverage;
+    els.leverageVal.textContent = String(leverage);
+    state.side = side;
+    document.querySelectorAll(".sym-chip").forEach((b) => {
+      b.classList.toggle("active", b.dataset.symbol === symbol);
+    });
+    document.querySelectorAll("#side-toggle .seg-btn").forEach((b) => {
+      b.classList.toggle("active", b.dataset.side === side);
+    });
+
+    if (!state.lastEvaluationData) return;
+    const base = structuredClone(state.lastEvaluationData);
+    const ratio = Math.min(4.5, (size / 25) * (leverage / 5));
+    const score = Math.min(92, Math.round(12 + ratio * 16));
+    base.detected_signal.risk_score = score;
+    base.detected_signal.parametric_var_95_usd = Math.round(72 * ratio);
+    base.detected_signal.liquidation_distance_pct = Number(Math.max(2.4, 20 / Math.max(1, leverage / 4)).toFixed(2));
+    base.decision = score >= 75 ? "BLOCK" : score >= 45 ? "RESIZE" : "PLACE";
+    base.detected_signal.regime = score >= 75 ? "CRITICAL_STRESS" : score >= 45 ? "ELEVATED_IMPACT" : "NORMAL_LIQUID";
+    base.delta_value_metrics.prevented_liquidation_risk_usd = score >= 45 ? Math.round(size * 38.5) : 0;
+    base.delta_value_metrics.var_reduction_usd = score >= 45 ? Math.round(base.detected_signal.parametric_var_95_usd * 0.72) : 0;
+    base.delta_order_payload.execution_status = "TOUR_DEMO_PREVIEW";
+    renderEvaluation(base, true);
+  },
+  restoreUserState: (snap) => {
+    state.isTourActive = false;
+    els.symbolInput.value = snap.symbol;
+    els.sizeInput.value = snap.size;
+    els.leverageInput.value = snap.leverage;
+    els.leverageVal.textContent = String(snap.leverage);
+    els.equityInput.value = snap.equity;
+    state.side = snap.side;
+    document.querySelectorAll(".sym-chip").forEach((b) => {
+      b.classList.toggle("active", b.dataset.symbol === snap.symbol);
+    });
+    document.querySelectorAll("#side-toggle .seg-btn").forEach((b) => {
+      b.classList.toggle("active", b.dataset.side === snap.side);
+    });
+    if (snap.evaluation) {
+      renderEvaluation(snap.evaluation, true);
+    }
+  },
+};
 
 document.querySelectorAll(".sym-chip").forEach((btn) => {
   btn.addEventListener("click", async () => {
@@ -579,7 +792,10 @@ els.copyJsonBtn.addEventListener("click", async () => {
 });
 
 (async () => {
+  initParallaxBackground();
   await loadHealth();
   await loadProducts();
   await runEvaluation();
+  initOnboardingTutorial(tutorialHooks);
+  startLiveStreamLoop();
 })();

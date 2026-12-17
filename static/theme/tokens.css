@@ -1,0 +1,67 @@
+/* ==========================================================================
+   STRYKE Design Tokens — Dark Obsidian Glassmorphism & Warm Gold System
+   ========================================================================== */
+
+:root {
+  /* Base Surfaces */
+  --bg-base: #050505;
+  --bg-elevated: #0B0B0D;
+  --bg-surface: rgba(12, 12, 15, 0.72);
+
+  /* Black Glass Cards with Crisp White Edge Light (keeping gold + dark theme) */
+  --glass-bg: rgba(8, 9, 12, 0.84);
+  --glass-bg-hover: rgba(12, 13, 17, 0.90);
+  --glass-bg-strong: rgba(10, 11, 15, 0.92);
+  --glass-blur: blur(22px);
+  --glass-border: rgba(255, 255, 255, 0.12);
+  --glass-border-hover: rgba(255, 255, 255, 0.28);
+  --glass-highlight-top: inset 0 1px 0 rgba(255, 255, 255, 0.24), inset 0 18px 36px -22px rgba(255, 255, 255, 0.14);
+  --glass-shadow: 0 26px 64px rgba(0, 0, 0, 0.68);
+  --radius-card: 22px;
+  --radius-inner: 14px;
+  --radius-pill: 999px;
+
+  /* Typography */
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+
+  /* Text Hierarchy (WCAG AA on dark glass) */
+  --text-primary: #F5F5F7;
+  --text-secondary: #B4B8C2;
+  --text-muted: #848996;
+
+  /* Warm Gold Accent (derived from Bitcoin artwork) */
+  --gold-primary: #D4A24C;
+  --gold-bright: #F5C46B;
+  --gold-soft: rgba(212, 162, 76, 0.14);
+  --gold-border: rgba(245, 196, 107, 0.36);
+  --gold-glow: 0 0 28px rgba(212, 162, 76, 0.28);
+
+  /* Semantic Status Colors (used strictly for meaning) */
+  --safe: #34D399;
+  --safe-bg: rgba(52, 211, 153, 0.13);
+  --safe-border: rgba(52, 211, 153, 0.42);
+
+  --caution: #FBBF24;
+  --caution-bg: rgba(251, 191, 36, 0.13);
+  --caution-border: rgba(251, 191, 36, 0.42);
+
+  --hedge: #A78BFA;
+  --hedge-bg: rgba(167, 139, 250, 0.14);
+  --hedge-border: rgba(167, 139, 250, 0.42);
+
+  --danger: #F87171;
+  --danger-bg: rgba(248, 113, 113, 0.14);
+  --danger-border: rgba(248, 113, 113, 0.45);
+
+  /* Motion System (200-400ms UI, longer for ambient scene) */
+  --dur-fast: 200ms;
+  --dur-med: 300ms;
+  --dur-slow: 400ms;
+  --dur-ambient-hands: 10s;
+  --dur-ambient-coin: 8s;
+  --ease-ui: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* Focus Ring */
+  --focus-ring: 0 0 0 2px #050505, 0 0 0 4px rgba(245, 196, 107, 0.78);
+}
