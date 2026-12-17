@@ -255,6 +255,8 @@ class HealthResponse(BaseModel):
     delta_credentials_configured: bool
     llm_configured: bool
     copilot_mode: str = "local_copilot"
+    ai_providers: list[str] = Field(default_factory=list)
+    auto_routing: bool = True
     monitor_running: bool = False
     timestamp: datetime
 
@@ -446,11 +448,15 @@ class CopilotChatRequest(BaseModel):
 
 
 class CopilotChatResponse(BaseModel):
-    """Structured AI copilot reply with live tool traces and actionable state."""
+    """Structured AI copilot reply with live tool traces, routing telemetry, and actionable state."""
 
     reply: str
-    provider: str  # "llm" | "local_copilot"
+    provider: str  # "sarvam" | "groq" | "gemini" | "openai_compat" | "local_copilot"
     model: str
+    routing_tier: str = "local"  # "fast" | "reasoning" | "local"
+    latency_ms: Optional[float] = None
+    failover_used: bool = False
+    attempted_routes: list[str] = Field(default_factory=list)
     suggested_trade: Optional[EvaluateRequest] = None
     evaluation: Optional[EvaluationResponse] = None
     execution_plan: Optional[ExecutionPlan] = None

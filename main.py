@@ -14,6 +14,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from ai_copilot import chat_with_copilot
+from ai_router import AIRouter
 from background_handler import BackgroundDeltaHandler
 from config import Settings, get_settings
 from delta_client import DeltaAPIError, DeltaExchangeClient
@@ -42,11 +43,13 @@ STATIC_DIR = BASE_DIR / "static"
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """Manage shared DeltaExchangeClient and BackgroundDeltaHandler lifecycle."""
+    """Manage shared DeltaExchangeClient, AIRouter, and BackgroundDeltaHandler lifecycle."""
     settings = get_settings()
     client = DeltaExchangeClient(settings=settings)
+    ai_router = AIRouter(settings=settings)
     monitor = BackgroundDeltaHandler(settings=settings, delta_client=client)
     app.state.delta_client = client
+    app.state.ai_router = ai_router
     app.state.monitor = monitor
     if settings.background_monitor_enabled:
         monitor.start()
@@ -54,6 +57,7 @@ async def lifespan(app: FastAPI):
         yield
     finally:
         await monitor.stop()
+        await ai_router.close()
         await client.close()
 
 
@@ -90,6 +94,11 @@ def get_monitor(request: Request) -> BackgroundDeltaHandler:
     return request.app.state.monitor
 
 
+def get_ai_router(request: Request) -> Optional[AIRouter]:
+    """Dependency providing the shared connection-pooled AIRouter."""
+    return getattr(request.app.state, "ai_router", None)
+
+
 @app.exception_handler(DeltaAPIError)
 async def delta_api_error_handler(_: Request, exc: DeltaAPIError) -> JSONResponse:
     """Translate Delta Exchange errors into structured HTTP JSON responses."""
@@ -122,9 +131,26 @@ async def health_check(
         delta_credentials_configured=settings.has_delta_credentials,
         llm_configured=settings.has_llm_credentials,
         copilot_mode="llm" if settings.has_llm_credentials else "local_copilot",
+        ai_providers=settings.configured_ai_providers,
+        auto_routing=settings.ai_auto_routing,
         monitor_running=bool(monitor and monitor.is_running),
         timestamp=datetime.now(timezone.utc),
     )
+
+
+@app.get("/api/ai/status", tags=["AI Copilot"])
+async def ai_router_status(
+    settings: Settings = Depends(get_settings),
+    ai_router: Optional[AIRouter] = Depends(get_ai_router),
+) -> dict[str, Any]:
+    """Return active AI provider auto-routing table, latencies, and cooldown health (no secrets)."""
+    if ai_router is not None:
+        return ai_router.get_status()
+    temp_router = AIRouter(settings=settings)
+    try:
+        return temp_router.get_status()
+    finally:
+        await temp_router.close()
 
 
 @app.get("/api/products", response_model=list[ProductSummary], tags=["Market Data"])
@@ -210,6 +236,7 @@ async def evaluate_pre_trade_risk(
     payload: EvaluateRequest,
     settings: Settings = Depends(get_settings),
     delta_client: DeltaExchangeClient = Depends(get_delta_client),
+    ai_router: Optional[AIRouter] = Depends(get_ai_router),
 ) -> EvaluationResponse:
     """Evaluate an order against live Delta Exchange market data and decide PLACE/RESIZE/HEDGE/BLOCK."""
     ticker, product, orderbook = await asyncio.gather(
@@ -228,6 +255,7 @@ async def evaluate_pre_trade_risk(
         snapshot=snapshot,
         settings=settings,
         delta_client=delta_client,
+        ai_router=ai_router,
     )
 
 
@@ -236,6 +264,7 @@ async def create_execution_plan(
     payload: ExecutionPlanRequest,
     settings: Settings = Depends(get_settings),
     delta_client: DeltaExchangeClient = Depends(get_delta_client),
+    ai_router: Optional[AIRouter] = Depends(get_ai_router),
 ) -> ExecutionPlanResponse:
     """Build a slippage-minimizing execution plan (post-only maker, TWAP, iceberg) on live L2 depth."""
     trade = payload.trade
@@ -260,6 +289,7 @@ async def create_execution_plan(
         maker_fee_bps=payload.maker_fee_bps,
         taker_fee_bps=payload.taker_fee_bps,
         prefer_maker=payload.prefer_maker,
+        ai_router=ai_router,
     )
     return ExecutionPlanResponse(evaluation=evaluation, execution_plan=plan)
 
@@ -327,11 +357,13 @@ async def copilot_chat(
     settings: Settings = Depends(get_settings),
     delta_client: DeltaExchangeClient = Depends(get_delta_client),
     monitor: BackgroundDeltaHandler = Depends(get_monitor),
+    ai_router: Optional[AIRouter] = Depends(get_ai_router),
 ) -> CopilotChatResponse:
-    """Chat with the unified DeltaGuard AI Copilot backed by live Delta tools and local fallback."""
+    """Chat with the unified DeltaGuard AI Copilot backed by live Delta tools and fast auto-routing."""
     return await chat_with_copilot(
         request=payload,
         settings=settings,
         delta_client=delta_client,
         monitor=monitor,
+        ai_router=ai_router,
     )

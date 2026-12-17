@@ -10,6 +10,7 @@ from typing import Any, Optional
 
 import httpx
 
+from ai_router import AIRouter, classify_routing_tier
 from background_handler import BackgroundDeltaHandler
 from config import Settings
 from delta_client import DeltaExchangeClient
@@ -127,6 +128,8 @@ SYSTEM_PROMPT = (
     "with Delta Exchange REST APIs and a background dry-run risk handler. "
     "Always use tools to pull live numbers before answering market, risk, slicing, or position questions. "
     "Never invent prices, slippage, funding, or alerts. "
+    "Unit note: fields ending in `_pct` (e.g., funding_rate_8h_pct, annualized_funding_pct, estimated_daily_vol_pct) "
+    "are already in percent — e.g., 0.0068 means 0.0068%, NOT 0.68%. Do not multiply `_pct` fields by 100. "
     "Remember: execution is strictly dry-run/plan-only unless the server has DRY_RUN=false and the user explicitly confirms. "
     "Keep responses concise, structured, and trader-friendly (3-6 sentences or tight bullets)."
 )
@@ -698,18 +701,22 @@ async def chat_with_copilot(
     delta_client: DeltaExchangeClient,
     monitor: BackgroundDeltaHandler,
     transport: Optional[httpx.AsyncBaseTransport] = None,
+    ai_router: Optional[AIRouter] = None,
 ) -> CopilotChatResponse:
-    """Handle a chat request via OpenAI-compatible tool-calling LLM, falling back to local copilot."""
-    if not settings.has_llm_credentials:
+    """Handle a chat request via fast multi-provider AI auto-routing, falling back to local copilot."""
+    if not settings.has_llm_credentials and not (ai_router and ai_router.has_routes):
         return await _run_local_copilot(
             request=request,
             settings=settings,
             delta_client=delta_client,
             monitor=monitor,
-            note="Running local tool-grounded copilot (set LLM_API_KEY in .env for full LLM reasoning).",
+            note="Running local tool-grounded copilot (set SARVAM_API_KEY / GROQ_API_KEY / GEMINI_API_KEY / LLM_API_KEY in .env).",
         )
 
+    owns_router = ai_router is None
+    router = ai_router or AIRouter(settings=settings, transport=transport)
     ctx = _ToolContext()
+    tier = classify_routing_tier(request.message)
     messages: list[dict[str, Any]] = [{"role": "system", "content": SYSTEM_PROMPT}]
     if request.current_trade is not None:
         messages.append(
@@ -722,82 +729,85 @@ async def chat_with_copilot(
         messages.append({"role": item.role, "content": item.content})
     messages.append({"role": "user", "content": request.message})
 
-    endpoint = f"{settings.llm_base_url.rstrip('/')}/chat/completions"
-    headers = {
-        "Authorization": f"Bearer {settings.llm_api_key}",
-        "Content-Type": "application/json",
-    }
+    total_latency_ms = 0.0
+    failover_used = False
+    all_attempted: list[str] = []
 
     try:
-        async with httpx.AsyncClient(timeout=20.0, transport=transport) as client:
-            for _ in range(4):
-                resp = await client.post(
-                    endpoint,
-                    headers=headers,
-                    json={
-                        "model": settings.llm_model,
-                        "messages": messages,
-                        "tools": COPILOT_TOOLS,
-                        "tool_choice": "auto",
-                        "temperature": 0.2,
-                    },
+        for round_idx in range(4):
+            # Stay on the classified tier for fast lookups (avoid unnecessary thinking-model latency)
+            step_tier = tier if (tier == "fast" and round_idx <= 1) else ("reasoning" if round_idx > 0 else tier)
+            result = await router.complete(
+                messages=messages,
+                tier=step_tier,
+                tools=COPILOT_TOOLS,
+                tool_choice="auto",
+                temperature=0.2,
+            )
+            total_latency_ms = round(total_latency_ms + result.latency_ms, 1)
+            failover_used = failover_used or result.failover_used
+            for rid in result.attempted_routes:
+                if rid not in all_attempted:
+                    all_attempted.append(rid)
+
+            if not result.tool_calls:
+                reply = result.content.strip()
+                if not reply:
+                    raise ValueError("AI router returned empty assistant content")
+                return CopilotChatResponse(
+                    reply=reply,
+                    provider=result.provider,
+                    model=result.model,
+                    routing_tier=tier,
+                    latency_ms=total_latency_ms,
+                    failover_used=failover_used,
+                    attempted_routes=all_attempted,
+                    suggested_trade=ctx.suggested_trade,
+                    evaluation=ctx.evaluation,
+                    execution_plan=ctx.execution_plan,
+                    tool_traces=ctx.traces,
+                    alerts=ctx.alerts,
                 )
-                resp.raise_for_status()
-                data = resp.json()
-                choice_msg = data["choices"][0]["message"]
-                tool_calls = choice_msg.get("tool_calls") or []
 
-                if not tool_calls:
-                    reply = (choice_msg.get("content") or "").strip()
-                    if not reply:
-                        raise ValueError("LLM returned empty assistant content")
-                    return CopilotChatResponse(
-                        reply=reply,
-                        provider="llm",
-                        model=settings.llm_model,
-                        suggested_trade=ctx.suggested_trade,
-                        evaluation=ctx.evaluation,
-                        execution_plan=ctx.execution_plan,
-                        tool_traces=ctx.traces,
-                        alerts=ctx.alerts,
+            messages.append(result.raw_message)
+            for call in result.tool_calls:
+                fn = call.get("function") or {}
+                fn_name = str(fn.get("name") or "")
+                raw_args = fn.get("arguments") or "{}"
+                try:
+                    parsed_args = json.loads(raw_args) if isinstance(raw_args, str) else dict(raw_args)
+                except ValueError:
+                    parsed_args = {}
+                try:
+                    tool_result = await _execute_tool(
+                        name=fn_name,
+                        args=parsed_args,
+                        settings=settings,
+                        delta_client=delta_client,
+                        monitor=monitor,
+                        current_trade=request.current_trade,
+                        ctx=ctx,
                     )
+                except Exception as exc:
+                    tool_result = {"error": str(exc)}
+                messages.append(
+                    {
+                        "role": "tool",
+                        "tool_call_id": call.get("id", fn_name),
+                        "content": json.dumps(tool_result),
+                    }
+                )
 
-                messages.append(choice_msg)
-                for call in tool_calls:
-                    fn = call.get("function") or {}
-                    fn_name = str(fn.get("name") or "")
-                    raw_args = fn.get("arguments") or "{}"
-                    try:
-                        parsed_args = json.loads(raw_args) if isinstance(raw_args, str) else dict(raw_args)
-                    except ValueError:
-                        parsed_args = {}
-                    try:
-                        tool_result = await _execute_tool(
-                            name=fn_name,
-                            args=parsed_args,
-                            settings=settings,
-                            delta_client=delta_client,
-                            monitor=monitor,
-                            current_trade=request.current_trade,
-                            ctx=ctx,
-                        )
-                    except Exception as exc:
-                        tool_result = {"error": str(exc)}
-                    messages.append(
-                        {
-                            "role": "tool",
-                            "tool_call_id": call.get("id", fn_name),
-                            "content": json.dumps(tool_result),
-                        }
-                    )
-
-        raise RuntimeError("LLM tool-calling loop reached max iterations without final reply.")
+        raise RuntimeError("AI tool-calling loop reached max iterations without final reply.")
     except Exception as exc:
-        logger.warning("LLM copilot failed (%s); falling back to local tool-grounded copilot.", exc)
+        logger.warning("AI router copilot failed (%s); falling back to local tool-grounded copilot.", exc)
         return await _run_local_copilot(
             request=request,
             settings=settings,
             delta_client=delta_client,
             monitor=monitor,
-            note=f"LLM unavailable ({type(exc).__name__}); answered via local tool-grounded copilot.",
+            note=f"AI routes unavailable ({type(exc).__name__}); answered via local tool-grounded copilot.",
         )
+    finally:
+        if owns_router:
+            await router.close()

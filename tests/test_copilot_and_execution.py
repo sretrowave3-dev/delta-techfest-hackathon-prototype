@@ -10,6 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from ai_copilot import chat_with_copilot
+from ai_router import AIRouter, classify_routing_tier
 from background_handler import BackgroundDeltaHandler
 from config import Settings
 from delta_client import DeltaAPIError, DeltaExchangeClient, DeltaSymbolNotFoundError
@@ -453,8 +454,10 @@ async def test_copilot_local_and_llm_tool_calling_and_fallback() -> None:
             monitor=monitor,
             transport=httpx.MockTransport(llm_handler),
         )
-        assert llm_resp.provider == "llm"
+        assert llm_resp.provider == "openai_compat"
         assert llm_resp.model == "test-model"
+        assert llm_resp.routing_tier in ("fast", "reasoning")
+        assert llm_resp.latency_ms is not None
         assert "45,000" in llm_resp.reply
         assert len(llm_resp.tool_traces) == 1
         assert llm_resp.tool_traces[0].tool_name == "get_live_market"
@@ -528,3 +531,79 @@ def test_new_fastapi_routes_end_to_end_with_mocks() -> None:
         assert chat_body["provider"] == "local_copilot"
         assert chat_body["execution_plan"]["strategy"] == "POST_ONLY_MAKER"
         assert len(chat_body["tool_traces"]) >= 1
+
+        ai_status = tc.get("/api/ai/status")
+        assert ai_status.status_code == 200
+        assert "routes" in ai_status.json()
+
+
+@pytest.mark.asyncio
+async def test_ai_router_tier_classification_sarvam_header_and_failover() -> None:
+    assert classify_routing_tier("BTC price?") == "fast"
+    assert classify_routing_tier("Check alerts and positions") == "fast"
+    assert classify_routing_tier("Optimize slippage for buying 120 BTCUSD at 5x") == "reasoning"
+    assert classify_routing_tier("Stress-test thin book 80%") == "reasoning"
+
+    seen_calls: list[tuple[str, str, str]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content.decode("utf-8"))
+        model = body["model"]
+        auth_header = "api-subscription-key" if "api-subscription-key" in request.headers else "Authorization"
+        seen_calls.append((str(request.url), auth_header, model))
+        # Simulate primary fast model returning 429 -> automatic failover to gemma4
+        if model == "sarvam-105b-conversations":
+            return httpx.Response(429, json={"error": "rate_limited"})
+        if model == "sarvam-105b":
+            return httpx.Response(
+                200,
+                json={"choices": [{"message": {"role": "assistant", "content": "Deep analysis ready."}}]},
+            )
+        return httpx.Response(
+            200,
+            json={"choices": [{"message": {"role": "assistant", "content": "Fast failover OK"}}]},
+        )
+
+    settings = Settings(
+        _env_file=None,
+        SARVAM_API_KEY="sarvam_test_key",
+        GROQ_API_KEY="groq_test_key",
+        AI_AUTO_ROUTING=True,
+    )
+    router = AIRouter(settings=settings, transport=httpx.MockTransport(handler))
+    try:
+        fast_res = await router.complete(
+            messages=[{"role": "user", "content": "status"}],
+            tier="fast",
+        )
+        assert fast_res.provider in ("sarvam", "groq")
+        assert fast_res.failover_used is True
+        assert fast_res.content == "Fast failover OK"
+        assert seen_calls[0][1] == "api-subscription-key"
+        assert seen_calls[0][2] == "sarvam-105b-conversations"
+
+        # Subsequent fast call skips cooling sarvam-105b-conversations immediately!
+        seen_calls.clear()
+        fast_res2 = await router.complete(
+            messages=[{"role": "user", "content": "status"}],
+            tier="fast",
+        )
+        assert fast_res2.failover_used is False
+        assert seen_calls[0][2] != "sarvam-105b-conversations"
+
+        # Reasoning tier picks sarvam-105b directly
+        seen_calls.clear()
+        deep_res = await router.complete(
+            messages=[{"role": "user", "content": "optimize slippage"}],
+            tier="reasoning",
+        )
+        assert deep_res.model == "sarvam-105b"
+        assert deep_res.content == "Deep analysis ready."
+
+        status = router.get_status()
+        assert status["auto_routing_enabled"] is True
+        assert "sarvam" in status["providers_configured"]
+        assert "groq" in status["providers_configured"]
+        assert "sarvam_test_key" not in json.dumps(status)
+    finally:
+        await router.close()

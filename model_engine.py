@@ -10,6 +10,7 @@ from typing import Any, Optional
 
 import httpx
 
+from ai_router import AIRouter
 from config import Settings
 from delta_client import DeltaExchangeClient
 from schemas import (
@@ -348,9 +349,10 @@ async def _generate_llm_explanation(
     signal: DetectedSignal,
     decision: DecisionType,
     fallback_text: str,
+    ai_router: Optional[AIRouter] = None,
 ) -> str:
-    """Optionally call an OpenAI-compatible LLM for plain-language trader reasoning."""
-    if not settings.has_llm_credentials:
+    """Optionally call the fast AI auto-router for plain-language trader reasoning."""
+    if not settings.has_llm_credentials and not (ai_router and ai_router.has_routes):
         return fallback_text
 
     prompt = (
@@ -367,28 +369,22 @@ async def _generate_llm_explanation(
         f"Recommended Size: {signal.recommended_size_contracts} contracts | Hedge Ratio: {signal.hedge_ratio_suggestion:.0%}\n"
         f"Triggers: {', '.join(signal.primary_triggers)}"
     )
+    owns_router = ai_router is None
+    router = ai_router or AIRouter(settings=settings)
     try:
-        async with httpx.AsyncClient(timeout=8.0) as client:
-            resp = await client.post(
-                f"{settings.llm_base_url.rstrip('/')}/chat/completions",
-                headers={
-                    "Authorization": f"Bearer {settings.llm_api_key}",
-                    "Content-Type": "application/json",
-                },
-                json={
-                    "model": settings.llm_model,
-                    "messages": [{"role": "user", "content": prompt}],
-                    "temperature": 0.2,
-                    "max_tokens": 180,
-                },
-            )
-            resp.raise_for_status()
-            data = resp.json()
-            text = data["choices"][0]["message"]["content"].strip()
-            return text or fallback_text
+        res = await router.complete(
+            messages=[{"role": "user", "content": prompt}],
+            tier="fast",
+            temperature=0.2,
+            max_tokens=200,
+        )
+        return res.content.strip() or fallback_text
     except Exception as exc:
-        logger.warning("LLM explanation fallback triggered: %s", exc)
+        logger.warning("AI explanation fallback triggered: %s", exc)
         return fallback_text
+    finally:
+        if owns_router:
+            await router.close()
 
 
 def _build_deterministic_explanation(
@@ -435,6 +431,7 @@ async def evaluate_trade(
     snapshot: MarketSnapshot,
     settings: Settings,
     delta_client: DeltaExchangeClient,
+    ai_router: Optional[AIRouter] = None,
 ) -> EvaluationResponse:
     """Run live Pre-Trade Risk & Volatility Guard evaluation and construct Delta `/v2/orders` payload."""
     levels = snapshot.top_asks if request.side == OrderSide.BUY else snapshot.top_bids
@@ -735,6 +732,7 @@ async def evaluate_trade(
         signal=signal,
         decision=decision,
         fallback_text=fallback_explanation,
+        ai_router=ai_router,
     )
 
     return EvaluationResponse(

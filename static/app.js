@@ -69,8 +69,16 @@ async function loadHealth() {
     const data = await res.json();
     const host = new URL(data.delta_base_url).host;
     els.envBadge.textContent = `LIVE: ${host}`;
-    els.copilotBadge.textContent = data.copilot_mode === "llm" ? "AI: Tool-Calling LLM" : "AI: Local Quant Copilot";
-    els.copilotBadge.className = data.copilot_mode === "llm" ? "pill pill-live" : "pill pill-muted";
+    const providers = Array.isArray(data.ai_providers) && data.ai_providers.length
+      ? data.ai_providers.join("+")
+      : "";
+    if (providers) {
+      els.copilotBadge.textContent = `AI: ${providers}${data.auto_routing ? " (auto)" : ""}`;
+      els.copilotBadge.className = "pill pill-live";
+    } else {
+      els.copilotBadge.textContent = "AI: Local Quant Copilot";
+      els.copilotBadge.className = "pill pill-muted";
+    }
     els.dryrunBadge.textContent = data.dry_run ? "DRY_RUN: true (Safe)" : "DRY_RUN: false (LIVE ORDERS)";
     els.dryrunBadge.className = data.dry_run ? "pill pill-safe" : "pill pill-danger";
   } catch (err) {
@@ -339,7 +347,13 @@ async function sendCopilotMessage(rawText) {
     }
     state.chatHistory.push({ role: "user", content: text });
     state.chatHistory.push({ role: "assistant", content: data.reply });
-    const meta = `${data.provider === "llm" ? "LLM Copilot" : "Local Quant Copilot"} (${data.model})`;
+    const tierTag = data.routing_tier ? ` • ${data.routing_tier}` : "";
+    const latTag = typeof data.latency_ms === "number" ? ` • ${Math.round(data.latency_ms)}ms` : "";
+    const foTag = data.failover_used ? " • failover" : "";
+    const meta =
+      data.provider === "local_copilot"
+        ? `Local Quant Copilot (${data.model})`
+        : `${data.provider} · ${data.model}${tierTag}${latTag}${foTag}`;
     appendChatMessage("assistant", data.reply + (data.note ? `\n\n(${data.note})` : ""), meta, data.tool_traces || []);
 
     if (data.evaluation) renderEvaluation(data.evaluation);

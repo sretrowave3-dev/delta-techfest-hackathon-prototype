@@ -481,6 +481,7 @@ async def generate_plan_for_trade(
     maker_fee_bps: Optional[float] = None,
     taker_fee_bps: Optional[float] = None,
     prefer_maker: bool = True,
+    ai_router=None,
 ) -> tuple[EvaluationResponse, ExecutionPlan]:
     """Run risk evaluation in forced dry-run mode and construct the execution plan."""
     from model_engine import evaluate_trade
@@ -491,6 +492,7 @@ async def generate_plan_for_trade(
         snapshot=snapshot,
         settings=settings,
         delta_client=delta_client,
+        ai_router=ai_router,
     )
     plan = build_execution_plan(
         request=safe_request,
