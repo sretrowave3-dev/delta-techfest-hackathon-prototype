@@ -10,6 +10,7 @@ from typing import Any, Optional
 
 import httpx
 
+from ai_router import AIRouter
 from config import Settings
 from delta_client import DeltaExchangeClient
 from schemas import (
@@ -107,6 +108,8 @@ def build_market_snapshot(
     mark_price *= price_mult
     last_price *= price_mult
     spot_price *= price_mult
+    high_24h *= price_mult
+    low_24h *= price_mult
 
     contract_value = _to_float(product.get("contract_value") or ticker.get("contract_value"), 1.0)
     tick_size = _to_float(product.get("tick_size") or ticker.get("tick_size"), 0.5)
@@ -145,15 +148,17 @@ def build_market_snapshot(
     bid_depth_1pct_usd = sum(lvl.notional_usd for lvl in bids if lvl.price >= best_bid * 0.99)
     ask_depth_1pct_usd = sum(lvl.notional_usd for lvl in asks if lvl.price <= best_ask * 1.01)
 
-    funding_rate_8h_pct = _to_float(ticker.get("funding_rate"), 0.0)
+    raw_funding = ticker.get("funding_rate")
+    funding_rate_8h_pct = _to_float(raw_funding, 0.0)
     if scenario and scenario.funding_rate_override_pct is not None:
         funding_rate_8h_pct = scenario.funding_rate_override_pct
         scenario_notes.append(f"8h funding rate overridden to {funding_rate_8h_pct:+.4f}%")
-    annualized_funding_pct = (
-        funding_rate_8h_pct * 3.0 * 365.0
-        if (scenario and scenario.funding_rate_override_pct is not None)
-        else _to_float(product.get("annualized_funding"), funding_rate_8h_pct * 3.0 * 365.0)
-    )
+        annualized_funding_pct = funding_rate_8h_pct * 3.0 * 365.0
+    elif raw_funding is not None and raw_funding != "":
+        # Prefer live ticker funding rate over static product annualized_funding cache
+        annualized_funding_pct = funding_rate_8h_pct * 3.0 * 365.0
+    else:
+        annualized_funding_pct = _to_float(product.get("annualized_funding"), funding_rate_8h_pct * 3.0 * 365.0)
 
     intraday_range_pct = ((high_24h - low_24h) / mid_price * 100.0) if (mid_price > 0 and high_24h > low_24h) else 1.5
     # Parkinson volatility estimator from 24h high-low range
@@ -344,9 +349,10 @@ async def _generate_llm_explanation(
     signal: DetectedSignal,
     decision: DecisionType,
     fallback_text: str,
+    ai_router: Optional[AIRouter] = None,
 ) -> str:
-    """Optionally call an OpenAI-compatible LLM for plain-language trader reasoning."""
-    if not settings.has_llm_credentials:
+    """Optionally call the fast AI auto-router for plain-language trader reasoning."""
+    if not settings.has_llm_credentials and not (ai_router and ai_router.has_routes):
         return fallback_text
 
     prompt = (
@@ -363,28 +369,22 @@ async def _generate_llm_explanation(
         f"Recommended Size: {signal.recommended_size_contracts} contracts | Hedge Ratio: {signal.hedge_ratio_suggestion:.0%}\n"
         f"Triggers: {', '.join(signal.primary_triggers)}"
     )
+    owns_router = ai_router is None
+    router = ai_router or AIRouter(settings=settings)
     try:
-        async with httpx.AsyncClient(timeout=8.0) as client:
-            resp = await client.post(
-                f"{settings.llm_base_url.rstrip('/')}/chat/completions",
-                headers={
-                    "Authorization": f"Bearer {settings.llm_api_key}",
-                    "Content-Type": "application/json",
-                },
-                json={
-                    "model": settings.llm_model,
-                    "messages": [{"role": "user", "content": prompt}],
-                    "temperature": 0.2,
-                    "max_tokens": 180,
-                },
-            )
-            resp.raise_for_status()
-            data = resp.json()
-            text = data["choices"][0]["message"]["content"].strip()
-            return text or fallback_text
+        res = await router.complete(
+            messages=[{"role": "user", "content": prompt}],
+            tier="fast",
+            temperature=0.2,
+            max_tokens=200,
+        )
+        return res.content.strip() or fallback_text
     except Exception as exc:
-        logger.warning("LLM explanation fallback triggered: %s", exc)
+        logger.warning("AI explanation fallback triggered: %s", exc)
         return fallback_text
+    finally:
+        if owns_router:
+            await router.close()
 
 
 def _build_deterministic_explanation(
@@ -431,6 +431,7 @@ async def evaluate_trade(
     snapshot: MarketSnapshot,
     settings: Settings,
     delta_client: DeltaExchangeClient,
+    ai_router: Optional[AIRouter] = None,
 ) -> EvaluationResponse:
     """Run live Pre-Trade Risk & Volatility Guard evaluation and construct Delta `/v2/orders` payload."""
     levels = snapshot.top_asks if request.side == OrderSide.BUY else snapshot.top_bids
@@ -649,6 +650,7 @@ async def evaluate_trade(
     hedge_spec: Optional[DeltaOrderSpec] = None
     raw_order_json: Optional[dict[str, Any]] = None
     headers_preview: Optional[SignedHeadersPreview] = None
+    hedge_headers_preview: Optional[SignedHeadersPreview] = None
     executed = False
     execution_status = "BLOCKED_BY_RISK_GUARD"
     exchange_response: Optional[dict[str, Any]] = None
@@ -666,7 +668,7 @@ async def evaluate_trade(
             side=request.side.value,
             order_type=request.order_type.value,
             limit_price=limit_str,
-            time_in_force="GTC" if request.order_type == OrderType.LIMIT else "IOC",
+            time_in_force="gtc" if request.order_type == OrderType.LIMIT else "ioc",
             reduce_only=False,
             client_order_id=f"dg_{snapshot.symbol}_{ts_tag}",
         )
@@ -687,10 +689,12 @@ async def evaluate_trade(
                 size=hedge_size,
                 side=hedge_side,
                 order_type="market_order",
-                time_in_force="IOC",
+                time_in_force="ioc",
                 reduce_only=(hedge_product_id == snapshot.product_id),
                 client_order_id=f"dg_hedge_{ts_tag}",
             )
+            hedge_preview_dict = delta_client.preview_order_signature(hedge_spec.model_dump(exclude_none=True))
+            hedge_headers_preview = SignedHeadersPreview(**hedge_preview_dict)
 
         preview_dict = delta_client.preview_order_signature(raw_order_json)
         headers_preview = SignedHeadersPreview(**preview_dict)
@@ -707,6 +711,7 @@ async def evaluate_trade(
         hedge_order=hedge_spec,
         raw_v2_orders_json=raw_order_json,
         signed_headers_preview=headers_preview,
+        hedge_signed_headers_preview=hedge_headers_preview,
         dry_run=effective_dry_run,
         executed=executed,
         execution_status=execution_status,
@@ -727,6 +732,7 @@ async def evaluate_trade(
         signal=signal,
         decision=decision,
         fallback_text=fallback_explanation,
+        ai_router=ai_router,
     )
 
     return EvaluationResponse(

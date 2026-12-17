@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+import email.utils
 import hashlib
 import hmac
 import json
@@ -12,6 +14,12 @@ from urllib.parse import urlencode
 import httpx
 
 from config import Settings
+
+
+SYMBOL_NOT_FOUND_CODES = frozenset(
+    {"invalid_contract", "product_not_found", "contract_not_found", "not_found"}
+)
+RETRYABLE_STATUS_CODES = frozenset({429, 502, 503, 504})
 
 
 class DeltaAPIError(Exception):
@@ -98,6 +106,7 @@ class DeltaExchangeClient:
             headers={"Accept": "application/json", "User-Agent": "DeltaGuard/1.0"},
             transport=transport,
         )
+        self.last_clock_skew_seconds: Optional[float] = None
 
     async def close(self) -> None:
         """Close the underlying HTTP connection pool."""
@@ -196,23 +205,48 @@ class DeltaExchangeClient:
             headers["Content-Type"] = "application/json"
 
         url = f"{path}{query_string}"
-        try:
-            response = await self._client.request(
-                method=method.upper(),
-                url=url,
-                content=payload_str.encode("utf-8") if payload_str else None,
-                headers=headers,
-            )
-        except httpx.TimeoutException as exc:
-            raise DeltaAPIError(
-                f"Delta Exchange request timed out for {path}: {exc}",
-                status_code=504,
-            ) from exc
-        except httpx.RequestError as exc:
-            raise DeltaAPIError(
-                f"Network error contacting Delta Exchange ({self.base_url}{path}): {exc}",
-                status_code=502,
-            ) from exc
+        max_attempts = 2 if method.upper() == "GET" else 1
+        response: Optional[httpx.Response] = None
+
+        for attempt in range(1, max_attempts + 1):
+            try:
+                response = await self._client.request(
+                    method=method.upper(),
+                    url=url,
+                    content=payload_str.encode("utf-8") if payload_str else None,
+                    headers=headers,
+                )
+            except httpx.TimeoutException as exc:
+                if attempt < max_attempts:
+                    await asyncio.sleep(0.25)
+                    continue
+                raise DeltaAPIError(
+                    f"Delta Exchange request timed out for {path}: {exc}",
+                    status_code=504,
+                ) from exc
+            except httpx.RequestError as exc:
+                if attempt < max_attempts:
+                    await asyncio.sleep(0.25)
+                    continue
+                raise DeltaAPIError(
+                    f"Network error contacting Delta Exchange ({self.base_url}{path}): {exc}",
+                    status_code=502,
+                ) from exc
+
+            if response.status_code in RETRYABLE_STATUS_CODES and attempt < max_attempts:
+                retry_after = response.headers.get("retry-after")
+                delay = 0.35
+                if retry_after:
+                    try:
+                        delay = min(2.0, max(0.1, float(retry_after)))
+                    except ValueError:
+                        delay = 0.35
+                await asyncio.sleep(delay)
+                continue
+            break
+
+        assert response is not None
+        self._update_clock_skew(response)
 
         try:
             data = response.json()
@@ -233,14 +267,53 @@ class DeltaExchangeClient:
             return data["result"]
         return data
 
+    def _update_clock_skew(self, response: httpx.Response) -> None:
+        """Track approximate clock skew against non-cached Delta API Date headers."""
+        if response.headers.get("age"):
+            return
+        cache_status = (
+            response.headers.get("cf-cache-status")
+            or response.headers.get("x-cache")
+            or ""
+        ).lower()
+        if "hit" in cache_status:
+            return
+        srv_date = response.headers.get("date")
+        if not srv_date:
+            return
+        try:
+            srv_dt = email.utils.parsedate_to_datetime(srv_date)
+            self.last_clock_skew_seconds = round(time.time() - srv_dt.timestamp(), 1)
+        except (TypeError, ValueError):
+            return
+
+    @staticmethod
+    def _is_symbol_not_found_error(exc: DeltaAPIError) -> bool:
+        """Return True when Delta indicates a contract/symbol does not exist (404 or 400 invalid_contract)."""
+        if exc.status_code == 404:
+            return True
+        if exc.status_code == 400 and isinstance(exc.details, dict):
+            error = exc.details.get("error")
+            if isinstance(error, dict):
+                code = str(error.get("code") or "").strip().lower()
+                if code in SYMBOL_NOT_FOUND_CODES:
+                    return True
+        return False
+
     @staticmethod
     def _extract_error_message(data: Any, status_code: int) -> str:
         if isinstance(data, dict):
             error = data.get("error")
             if isinstance(error, dict):
-                code = error.get("code", "")
-                msg = error.get("message") or error.get("context") or str(error)
-                return f"Delta API error ({status_code}) [{code}]: {msg}"
+                code = str(error.get("code") or "").strip()
+                msg = error.get("message") or error.get("context")
+                if code and msg:
+                    return f"Delta API error ({status_code}) [{code}]: {msg}"
+                if code:
+                    return f"Delta API error ({status_code}) [{code}]"
+                if msg:
+                    return f"Delta API error ({status_code}): {msg}"
+                return f"Delta API request failed with status {status_code}"
             if error:
                 return f"Delta API error ({status_code}): {error}"
             if data.get("message"):
@@ -258,7 +331,7 @@ class DeltaExchangeClient:
         try:
             result = await self._request("GET", f"/v2/products/{symbol}")
         except DeltaAPIError as exc:
-            if exc.status_code == 404:
+            if self._is_symbol_not_found_error(exc):
                 raise DeltaSymbolNotFoundError(symbol) from exc
             raise
         if not isinstance(result, dict) or not result:
@@ -276,7 +349,7 @@ class DeltaExchangeClient:
         try:
             result = await self._request("GET", f"/v2/tickers/{symbol}")
         except DeltaAPIError as exc:
-            if exc.status_code == 404:
+            if self._is_symbol_not_found_error(exc):
                 raise DeltaSymbolNotFoundError(symbol) from exc
             raise
         if not isinstance(result, dict) or not result:
@@ -288,7 +361,7 @@ class DeltaExchangeClient:
         try:
             result = await self._request("GET", f"/v2/l2orderbook/{symbol}")
         except DeltaAPIError as exc:
-            if exc.status_code == 404:
+            if self._is_symbol_not_found_error(exc):
                 raise DeltaSymbolNotFoundError(symbol) from exc
             raise
         if not isinstance(result, dict):
