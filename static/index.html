@@ -3,71 +3,308 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>DeltaGuard — Pre-Trade Risk &amp; Volatility Guard</title>
+  <title>STRYKE — AI Pre-Trade Risk, Copilot &amp; Execution Guard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/theme/tokens.css" />
+  <link rel="stylesheet" href="/static/components/Background/Background.css" />
+  <link rel="stylesheet" href="/static/components/Tutorial/Tutorial.css" />
   <link rel="stylesheet" href="/static/styles.css" />
 </head>
 <body>
-  <div class="app-shell">
-    <header class="topbar">
-      <div class="brand">
-        <div class="brand-mark">DG</div>
-        <div>
-          <h1>DeltaGuard</h1>
-          <p class="subtitle">Live Pre-Trade Risk &amp; Volatility Guard for Delta Exchange</p>
+  <!-- Layered Baroque Creation-of-Adam x Golden Bitcoin Background -->
+  <div class="bg-stage" id="bg-stage" aria-hidden="true">
+    <div class="bg-art-frame" id="bg-art-frame">
+      <div class="bg-composition">
+        <img class="bg-sky-dome" src="/static/assets/sky-clouds-dome.webp" alt="" decoding="async" fetchpriority="high" />
+        <div class="bg-layer-wrap bg-hand-right-wrap">
+          <img class="bg-hand-right" src="/static/assets/hand-right.webp" alt="" loading="lazy" decoding="async" />
+        </div>
+        <div class="bg-layer-wrap bg-hand-left-wrap">
+          <img class="bg-hand-left" src="/static/assets/hand-left.webp" alt="" loading="lazy" decoding="async" />
+        </div>
+        <div class="bg-layer-wrap bg-coin-wrap">
+          <div class="bg-coin-halo"></div>
+          <img class="bg-coin-img" src="/static/assets/coin-btc.webp" alt="" decoding="async" />
         </div>
       </div>
+    </div>
+    <canvas id="gold-dust-canvas"></canvas>
+    <div class="bg-readability-scrim"></div>
+  </div>
+
+  <div class="app-shell">
+    <!-- Top Glass Navbar -->
+    <header class="topbar stagger-item">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+            <path d="M13 2L4 14H11L10 22L20 10H13L13 2Z" fill="#050505" stroke="#050505" stroke-width="1.4" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <span class="brand-name">Stryke</span>
+        <span class="brand-divider"></span>
+        <span class="brand-tag">AI RISK &amp; EXECUTION GUARD</span>
+      </div>
+
+      <nav class="nav-links" aria-label="Primary navigation">
+        <a href="#pipeline">Overview</a>
+        <a href="#record">Risk Score</a>
+        <a href="#telemetry">Impact</a>
+        <a href="#workbench">Console</a>
+        <a href="#copilot-hub">AI Copilot</a>
+        <a href="#live-markets">Markets</a>
+        <a href="/docs" target="_blank">API Docs</a>
+      </nav>
+
       <div class="status-cluster">
-        <span id="env-badge" class="pill pill-live">Connecting...</span>
-        <span id="copilot-badge" class="pill pill-muted">AI: Loading...</span>
-        <span id="monitor-badge" class="pill pill-muted">Monitor: Idle</span>
-        <span id="dryrun-badge" class="pill pill-safe">DRY_RUN: true</span>
-        <a href="/docs" target="_blank" class="btn-ghost">API Docs</a>
+        <span id="env-badge" class="status-pill">
+          <span class="live-pulse-dot"></span>
+          <span id="env-text">CONNECTING...</span>
+        </span>
+        <span id="live-tick-pill" class="status-pill status-pill-live">LIVE FEED &bull; 3s</span>
+        <span id="copilot-badge" class="status-pill status-pill-muted">AI: LOADING</span>
+        <span id="monitor-badge" class="status-pill status-pill-muted">MON: IDLE</span>
+        <span id="dryrun-badge" class="status-pill status-pill-gold">DRY_RUN: TRUE</span>
+        <span id="auth-badge" class="status-pill status-pill-muted">HMAC: CHECKING</span>
+        <button id="replay-tutorial-btn" type="button" class="btn-glass btn-xs" aria-label="Replay onboarding tutorial">
+          Replay tutorial
+        </button>
       </div>
     </header>
 
-    <section class="ticker-strip" id="ticker-strip">
-      <div class="ticker-stat">
-        <span class="label">Symbol</span>
-        <strong id="snap-symbol">—</strong>
+    <!-- Hero with Open Center Window for Big Bitcoin + Reaching Hands -->
+    <section class="hero-grid" id="pipeline">
+      <div class="hero-copy stagger-item">
+        <div class="eyebrow-pill">
+          <span class="live-pulse-dot"></span>
+          LIVE DELTA EXCHANGE INDIA REST V2 &bull; AI AUTO-ROUTED
+        </div>
+        <h1>Your Capital.<br /><span class="hero-gold">Guarded.</span></h1>
+        <p class="hero-sub">
+          Stryke analyzes live Delta L2 orderbook liquidity, volatility, funding, and liquidation buffers in real time—deciding whether to <strong>place</strong>, <strong>resize</strong>, <strong>hedge</strong>, or <strong>block</strong>, optimizing execution slices for lower slippage before capital is exposed.
+        </p>
+        <div class="hero-actions">
+          <a href="#workbench" class="btn-gold">Open Risk Console</a>
+          <a href="#copilot-hub" class="btn-glass">Ask AI Copilot</a>
+          <button id="refresh-market-btn" type="button" class="btn-glass">
+            <span class="play-tri">▶</span> Sync Live Feed
+          </button>
+        </div>
+        <div class="hero-footnote">
+          Auto-streaming every 3s &bull; Post-only / TWAP slicing &bull; HMAC-SHA256 signed
+        </div>
       </div>
-      <div class="ticker-stat">
-        <span class="label">Mark Price</span>
-        <strong id="snap-mark">—</strong>
-      </div>
-      <div class="ticker-stat">
-        <span class="label">Spot Index</span>
-        <strong id="snap-spot">—</strong>
-      </div>
-      <div class="ticker-stat">
-        <span class="label">Spread</span>
-        <strong id="snap-spread">—</strong>
-      </div>
-      <div class="ticker-stat">
-        <span class="label">Est. Daily Vol</span>
-        <strong id="snap-vol">—</strong>
-      </div>
-      <div class="ticker-stat">
-        <span class="label">8h / Ann. Funding</span>
-        <strong id="snap-funding">—</strong>
-      </div>
-      <div class="ticker-stat">
-        <span class="label">1% Book Depth (Bid / Ask)</span>
-        <strong id="snap-depth">—</strong>
+
+      <!-- Open focal window so the big golden Bitcoin & reaching hands shine cleanly -->
+      <div class="hero-coin-spacer" aria-hidden="true"></div>
+
+      <!-- Black White-Lit Topology Card -->
+      <div class="glass-card pipeline-card stagger-item">
+        <div class="card-kicker">
+          <span>00 // LIVE EXECUTION TOPOLOGY</span>
+          <span id="pipeline-symbol-tag" class="mono-pill">BTCUSD &bull; #27</span>
+        </div>
+
+        <div class="flow-svg-wrap">
+          <svg class="flow-lines" viewBox="0 0 600 180" preserveAspectRatio="none" aria-hidden="true">
+            <defs>
+              <linearGradient id="goldLineGlow" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="rgba(212,162,76,0.15)"/>
+                <stop offset="50%" stop-color="rgba(245,196,107,0.95)"/>
+                <stop offset="100%" stop-color="rgba(212,162,76,0.2)"/>
+              </linearGradient>
+            </defs>
+            <path class="flow-track" d="M 145 55 C 200 55, 210 90, 255 90" />
+            <path class="flow-track" d="M 145 128 C 200 128, 210 90, 255 90" />
+            <path class="flow-track" d="M 345 90 C 395 90, 410 55, 455 55" />
+            <path class="flow-track" d="M 345 90 C 395 90, 410 128, 455 128" />
+            <path class="flow-pulse" d="M 145 55 C 200 55, 210 90, 255 90" />
+            <path class="flow-pulse delay-1" d="M 145 128 C 200 128, 210 90, 255 90" />
+            <path class="flow-pulse delay-2" d="M 345 90 C 395 90, 410 55, 455 55" />
+            <path class="flow-pulse delay-3" d="M 345 90 C 395 90, 410 128, 455 128" />
+          </svg>
+
+          <div class="flow-canvas-grid">
+            <div class="flow-col">
+              <div class="flow-node">
+                <span class="node-step">01 / TICKER</span>
+                <strong id="flow-mark">Mark —</strong>
+                <small id="flow-spot-mini">Spot —</small>
+              </div>
+              <div class="flow-node">
+                <span class="node-step">02 / L2 DEPTH</span>
+                <strong id="flow-depth">Ask 1% —</strong>
+                <small id="flow-slip">Slippage —</small>
+              </div>
+            </div>
+
+            <div class="flow-center-hub">
+              <div class="hub-ring"></div>
+              <div class="hub-core">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                  <path d="M13 2L4 14H11L10 22L20 10H13L13 2Z" fill="#050505"/>
+                </svg>
+              </div>
+              <span class="hub-label" id="flow-var">VaR —</span>
+            </div>
+
+            <div class="flow-col">
+              <div class="flow-node flow-node-decision">
+                <span class="node-step">03 / VERDICT</span>
+                <strong id="flow-verdict">READY</strong>
+                <small id="flow-regime">Awaiting</small>
+              </div>
+              <div class="flow-node">
+                <span class="node-step">04 / /V2/ORDERS</span>
+                <strong id="flow-exec">DRY_RUN</strong>
+                <small id="flow-hmac-mini">HMAC Pending</small>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="pipeline-ticker-mini">
+          <div><span>SPOT</span><strong id="snap-spot">—</strong></div>
+          <div><span>SPREAD</span><strong id="snap-spread">—</strong></div>
+          <div><span>1D VOL</span><strong id="snap-vol">—</strong></div>
+          <div><span>8H / ANN FUNDING</span><strong id="snap-funding">—</strong></div>
+        </div>
       </div>
     </section>
 
-    <main class="main-grid">
-      <section class="panel control-panel">
+    <!-- 01 // RISK SCORE GAUGE + ANIMATED DROP-LINE WAVE LIQUIDITY & PRICE GRAPH -->
+    <section class="record-section stagger-item" id="record">
+      <div class="section-head-row">
+        <div>
+          <span class="kicker-label">01 // CONTINUOUS OBSERVABILITY</span>
+          <h2>Pre-trade risk score &amp; live wave telemetry.</h2>
+          <p class="muted-copy">Live Risk Score gauge, Margin / Liquidation Buffer, Funding Pressure, and streaming L2 Depth &amp; Price Wave Graph.</p>
+        </div>
+        <div class="contract-ribbon">
+          <span class="ribbon-chip">STREAMING 3s</span>
+          <span class="ribbon-chip">L2 ORDERBOOK</span>
+          <span class="ribbon-chip">95% VAR</span>
+          <span class="ribbon-chip">AI ROUTED</span>
+          <span class="ribbon-chip">HMAC-SHA256</span>
+        </div>
+      </div>
+
+      <div class="record-bento">
+        <article class="glass-card gauge-card">
+          <div class="gauge-layout">
+            <div class="ring-wrap">
+              <svg class="ring-svg" viewBox="0 0 140 96" aria-label="Risk score gauge">
+                <path class="gauge-track" d="M 20 80 A 50 50 0 0 1 120 80" />
+                <path class="gauge-arc" id="risk-ring-arc" d="M 20 80 A 50 50 0 0 1 120 80" />
+                <g class="gauge-needle" id="risk-needle">
+                  <line x1="70" y1="80" x2="70" y2="34" stroke="#F5F5F7" stroke-width="2.4" stroke-linecap="round"/>
+                  <circle cx="70" cy="80" r="4.5" fill="#F5C46B"/>
+                </g>
+              </svg>
+              <div class="ring-center-below">
+                <strong id="risk-score">—</strong>
+                <span>/ 100 RISK</span>
+              </div>
+            </div>
+
+            <div class="factor-bars">
+              <div class="factor-row">
+                <div class="factor-head"><span>Liquidity / Slippage</span><strong id="fac-slip-val">—</strong></div>
+                <div class="factor-track"><div id="fac-slip-bar" class="factor-fill"></div></div>
+              </div>
+              <div class="factor-row">
+                <div class="factor-head"><span>Volatility / 1d VaR</span><strong id="fac-var-val">—</strong></div>
+                <div class="factor-track"><div id="fac-var-bar" class="factor-fill"></div></div>
+              </div>
+              <div class="factor-row">
+                <div class="factor-head"><span>Margin / Liq Buffer</span><strong id="fac-liq-val">—</strong></div>
+                <div class="factor-track"><div id="fac-liq-bar" class="factor-fill"></div></div>
+              </div>
+              <div class="factor-row">
+                <div class="factor-head"><span>Funding Pressure</span><strong id="fac-fund-val">—</strong></div>
+                <div class="factor-track"><div id="fac-fund-bar" class="factor-fill"></div></div>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <!-- Glowing Wave Ribbon + Vertical Drop-Line Chart -->
+        <article class="glass-card chart-card">
+          <div class="card-kicker">
+            <span><span class="live-pulse-dot inline-dot"></span> LIVE L2 LIQUIDITY &amp; PRICE WAVE</span>
+            <span id="snap-depth" class="mono-pill">—</span>
+          </div>
+          <div class="wave-chart-wrap">
+            <canvas id="liquidity-wave-chart" aria-label="Animated L2 orderbook and price wave chart"></canvas>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- 02 // QUANTIFIED IMPACT -->
+    <section class="kpi-section stagger-item" id="telemetry">
+      <div class="section-head-row">
+        <div>
+          <span class="kicker-label">02 // QUANTIFIED IMPACT</span>
+          <h2>Protection quantified before execution.</h2>
+        </div>
+        <div class="kpi-verdict-row">
+          <span id="decision-badge" class="decision-badge badge-neutral">READY</span>
+          <span id="regime-tag" class="regime-tag">AWAITING EVAL</span>
+        </div>
+      </div>
+
+      <div class="kpi-grid">
+        <article class="glass-card kpi-card">
+          <span class="kpi-label">PREVENTED LIQ EXPOSURE</span>
+          <div class="kpi-big kpi-gold" id="val-prevented">—</div>
+          <svg class="sparkline" viewBox="0 0 180 32" preserveAspectRatio="none"><path d="M0 26 Q 35 24, 65 16 T 125 10 T 180 4" fill="none" stroke="#F5C46B" stroke-width="1.8"/></svg>
+          <p class="kpi-foot" id="snap-symbol">—</p>
+        </article>
+
+        <article class="glass-card kpi-card">
+          <span class="kpi-label">SAFER ORDER VOLUME</span>
+          <div class="kpi-big" id="val-volume">—</div>
+          <svg class="sparkline" viewBox="0 0 180 32" preserveAspectRatio="none"><path d="M0 20 Q 45 10, 90 15 T 180 8" fill="none" stroke="rgba(245,245,247,0.48)" stroke-width="1.6"/></svg>
+          <p class="kpi-foot">Notional: <span id="val-notional">—</span></p>
+        </article>
+
+        <article class="glass-card kpi-card">
+          <span class="kpi-label">1-DAY 95% VAR SAVED</span>
+          <div class="kpi-big" id="val-var">—</div>
+          <svg class="sparkline" viewBox="0 0 180 32" preserveAspectRatio="none"><path d="M0 28 Q 50 20, 100 13 T 180 5" fill="none" stroke="#D4A24C" stroke-width="1.6"/></svg>
+          <p class="kpi-foot">Slippage Saved: <span id="val-slip-foot">—</span></p>
+        </article>
+
+        <article class="glass-card kpi-card">
+          <span class="kpi-label">LIQ BUFFER GAIN</span>
+          <div class="kpi-big" id="val-buffer-big">—</div>
+          <div class="risk-bar-track"><div id="risk-bar-fill" class="risk-bar-fill"></div></div>
+          <p class="kpi-foot">Max Leverage Cap: <span id="snap-maxlev">—</span></p>
+        </article>
+      </div>
+    </section>
+
+    <!-- 03 // ORDER PARAMETERS + 04 // PLAIN-LANGUAGE REASONING + SMART OPTIMIZER -->
+    <main class="workbench-grid stagger-item" id="workbench">
+      <section class="glass-card control-panel" id="tour-order-anchor">
         <div class="panel-header">
-          <h2>Order &amp; Risk Parameters</h2>
-          <button id="refresh-market-btn" class="btn-small" type="button">Refresh Live Data</button>
+          <div>
+            <span class="kicker-label">03 // ORDER PARAMETERS</span>
+            <h3>Pre-Trade Risk Console</h3>
+          </div>
+          <span id="snap-mark" class="mono-pill">—</span>
         </div>
 
-        <div class="quick-symbols">
-          <button class="sym-chip active" data-symbol="BTCUSD" type="button">BTCUSD</button>
-          <button class="sym-chip" data-symbol="ETHUSD" type="button">ETHUSD</button>
-          <button class="sym-chip" data-symbol="SOLUSD" type="button">SOLUSD</button>
-          <button class="sym-chip" data-symbol="XRPUSD" type="button">XRPUSD</button>
+        <div id="tour-market-anchor">
+          <div class="quick-symbols">
+            <button class="sym-chip active" data-symbol="BTCUSD" type="button">BTCUSD</button>
+            <button class="sym-chip" data-symbol="ETHUSD" type="button">ETHUSD</button>
+            <button class="sym-chip" data-symbol="SOLUSD" type="button">SOLUSD</button>
+            <button class="sym-chip" data-symbol="XRPUSD" type="button">XRPUSD</button>
+          </div>
         </div>
 
         <form id="evaluate-form" class="form-stack">
@@ -89,11 +326,11 @@
           <div class="form-row two-col">
             <label>
               <span>Size (Contracts)</span>
-              <input id="size-input" type="number" min="1" step="1" value="80" required />
+              <input id="size-input" type="number" min="1" step="1" value="25" required />
             </label>
             <label>
-              <span>Leverage (<span id="leverage-val">10</span>x)</span>
-              <input id="leverage-input" type="range" min="1" max="100" step="1" value="10" />
+              <span>Leverage (<span id="leverage-val">5</span>x)</span>
+              <input id="leverage-input" type="range" min="1" max="100" step="1" value="5" />
             </label>
           </div>
 
@@ -128,7 +365,7 @@
 
           <div class="scenario-box">
             <div class="scenario-header">
-              <span>Judge Stress-Test Overrides</span>
+              <span>Judge Stress-Test Scenarios</span>
               <button id="reset-scenario-btn" type="button" class="link-btn">Reset to Live</button>
             </div>
             <div class="preset-row">
@@ -159,37 +396,33 @@
             </div>
           </div>
 
-          <button id="evaluate-btn" type="submit" class="btn-primary">
-            Evaluate Pre-Trade Risk on Live Delta Book
+          <button id="evaluate-btn" type="submit" class="btn-gold btn-full">
+            Evaluate Pre-Trade Risk &amp; Optimize Slices
           </button>
         </form>
       </section>
 
       <section class="results-column">
-        <div class="panel decision-panel" id="decision-panel">
-          <div class="decision-top">
+        <article class="glass-card" id="tour-reasoning-anchor">
+          <div class="panel-header">
             <div>
-              <span class="label">Pre-Trade Action</span>
-              <div class="decision-badge-row">
-                <span id="decision-badge" class="decision-badge badge-neutral">READY</span>
-                <span id="regime-tag" class="regime-tag">Awaiting Evaluation</span>
-              </div>
+              <span class="kicker-label">04 // PLAIN-LANGUAGE REASONING</span>
+              <h3>Risk Guard Explanation</h3>
             </div>
-            <div class="risk-meter">
-              <span class="label">Risk Score</span>
-              <div class="risk-score-val"><span id="risk-score">—</span><small>/100</small></div>
-              <div class="risk-bar-track"><div id="risk-bar-fill" class="risk-bar-fill"></div></div>
+            <div class="status-banner-wrap">
+              <span id="status-banner-pill" class="status-banner status-banner-neutral">READY</span>
+              <span id="ob-updated" class="mono-pill">—</span>
             </div>
           </div>
           <p id="explanation-text" class="explanation-box">
-            Click Evaluate to fetch real-time ticker, product margin rules, and L2 orderbook depth from Delta Exchange India and run the pre-trade risk engine.
+            Evaluating live Delta Exchange market conditions...
           </p>
           <ul id="triggers-list" class="triggers-list"></ul>
-        </div>
+        </article>
 
         <div class="metrics-grid">
-          <div class="panel metric-card">
-            <h3>Detected Trade Signal</h3>
+          <article class="glass-card metric-card">
+            <span class="kicker-label">DETECTED SIGNAL</span>
             <dl class="kv-list">
               <div><dt>Notional Exposure</dt><dd id="sig-notional">—</dd></div>
               <div><dt>Required Margin</dt><dd id="sig-margin">—</dd></div>
@@ -198,26 +431,28 @@
               <div><dt>Est. Liq Price / Buffer</dt><dd id="sig-liq">—</dd></div>
               <div><dt>24h Funding Impact</dt><dd id="sig-funding">—</dd></div>
             </dl>
-          </div>
+          </article>
 
-          <div class="panel metric-card">
-            <h3>DeltaGuard Value Impact</h3>
+          <article class="glass-card metric-card">
+            <span class="kicker-label">EXPOSURE &amp; MARKET HEALTH</span>
             <dl class="kv-list">
-              <div><dt>Safer Volume</dt><dd id="val-volume">—</dd></div>
-              <div><dt>Safer Notional</dt><dd id="val-notional">—</dd></div>
-              <div><dt>Prevented Liq Exposure</dt><dd id="val-prevented">—</dd></div>
               <div><dt>Slippage Saved</dt><dd id="val-slip">—</dd></div>
-              <div><dt>VaR Reduction</dt><dd id="val-var">—</dd></div>
               <div><dt>Liq Buffer Gain</dt><dd id="val-buffer">—</dd></div>
+              <div><dt>Book Depth Exhausted</dt><dd id="sig-exhausted">—</dd></div>
+              <div><dt>Hedge Ratio</dt><dd id="sig-hedge">—</dd></div>
+              <div><dt>Open Interest</dt><dd id="snap-oi">—</dd></div>
+              <div><dt>24h Turnover</dt><dd id="snap-turnover">—</dd></div>
             </dl>
-          </div>
+          </article>
         </div>
 
-        <div class="metrics-grid">
-          <div class="panel orderbook-card">
+        <div class="metrics-grid" id="orderbook">
+          <article class="glass-card orderbook-card">
             <div class="panel-header">
-              <h3>Live Delta L2 Orderbook</h3>
-              <span id="ob-updated" class="muted-small">—</span>
+              <div>
+                <span class="kicker-label">LIVE DELTA L2 BOOK</span>
+                <h3>Orderbook Depth Ladder</h3>
+              </div>
             </div>
             <div class="ob-columns">
               <div>
@@ -229,28 +464,35 @@
                 <div id="ob-asks" class="ob-list"></div>
               </div>
             </div>
-          </div>
+          </article>
 
-          <div class="panel payload-card">
+          <article class="glass-card payload-card">
             <div class="panel-header">
-              <h3>Delta <code>/v2/orders</code> Payload</h3>
+              <div>
+                <span class="kicker-label">DELTA REST V2</span>
+                <h3>Signed <code>/v2/orders</code> Payload</h3>
+              </div>
               <div class="payload-actions">
-                <span id="exec-status-pill" class="pill pill-muted">—</span>
-                <button id="copy-json-btn" type="button" class="btn-small">Copy JSON</button>
+                <span id="exec-status-pill" class="mono-pill">—</span>
+                <button id="copy-json-btn" type="button" class="btn-glass btn-xs">Copy JSON</button>
               </div>
             </div>
             <pre id="order-json-pre" class="code-box">{}</pre>
             <div id="sig-preview-note" class="muted-small"></div>
-          </div>
+          </article>
         </div>
 
-        <div class="panel exec-plan-card" id="exec-plan-card">
+        <!-- Smart Execution & Slippage Optimizer (parivx integration) -->
+        <article class="glass-card exec-plan-card" id="exec-plan-card">
           <div class="panel-header">
             <div class="title-inline">
-              <h3>Smart Execution &amp; Slippage Optimizer</h3>
+              <div>
+                <span class="kicker-label">SMART EXECUTION ENGINE</span>
+                <h3>Slippage &amp; Order Slicing Optimizer</h3>
+              </div>
               <span id="exec-strategy-badge" class="strategy-badge strategy-neutral">—</span>
             </div>
-            <button id="copy-plan-btn" type="button" class="btn-small">Copy Plan JSON</button>
+            <button id="copy-plan-btn" type="button" class="btn-glass btn-xs">Copy Plan JSON</button>
           </div>
           <p id="exec-rationale" class="muted-small exec-rationale">
             Run Evaluate to generate a post-only maker / TWAP / iceberg execution schedule against live Delta L2 depth.
@@ -264,7 +506,7 @@
             <div class="exec-kpi"><span>Liquidity Cliff</span><strong id="exec-cliff">—</strong></div>
           </div>
           <div id="exec-alerts" class="exec-alerts"></div>
-          <div class="table-wrap">
+          <div class="table-scroll">
             <table class="data-table" id="exec-slices-table">
               <thead>
                 <tr>
@@ -282,79 +524,137 @@
               </tbody>
             </table>
           </div>
-        </div>
+        </article>
       </section>
     </main>
 
-    <section class="lower-grid">
-      <div class="panel copilot-panel">
-        <div class="panel-header">
-          <div>
-            <h2>DeltaGuard AI Copilot</h2>
-            <span id="copilot-subtitle" class="muted-small">Tool-grounded chat over live Delta APIs (dry-run safe)</span>
-          </div>
-          <button id="load-suggested-btn" type="button" class="btn-small hidden">Load Suggested Trade</button>
+    <!-- 05 // AI COPILOT & BACKGROUND DELTA HANDLER -->
+    <section class="copilot-section stagger-item" id="copilot-hub">
+      <div class="section-head-row">
+        <div>
+          <span class="kicker-label">05 // AI COPILOT &amp; AUTONOMOUS WATCHDOG</span>
+          <h2>Tool-grounded AI &amp; background Delta handler.</h2>
+          <p class="muted-copy">Fast auto-routed AI chat (Sarvam AI v2 + automatic failover + local fallback) paired with a dry-run L2 anomaly &amp; liquidation monitor.</p>
         </div>
-        <div class="quick-prompts">
-          <button type="button" class="prompt-chip" data-prompt="Optimize slippage on this order">Optimize slippage</button>
-          <button type="button" class="prompt-chip" data-prompt="Stress-test thin book 80% and vol spike 150%">Stress-test thin book</button>
-          <button type="button" class="prompt-chip" data-prompt="Check monitor alerts and positions">Positions &amp; alerts</button>
-          <button type="button" class="prompt-chip" data-prompt="Watch SOLUSD">Watch SOLUSD</button>
-          <button type="button" class="prompt-chip" data-prompt="Top active options">Top active options</button>
-        </div>
-        <div id="chat-messages" class="chat-messages">
-          <div class="chat-msg assistant">
-            <div class="chat-meta">DeltaGuard Copilot</div>
-            <div class="chat-body">Ask me to analyze live Delta contracts, optimize order slicing for lower slippage, stress-test thin books, manage the background watchlist, or check your alerts/positions.</div>
-          </div>
-        </div>
-        <form id="copilot-form" class="chat-input-row">
-          <input id="copilot-input" type="text" placeholder="e.g. buy 250 ETHUSD at 8x with minimal slippage" autocomplete="off" required />
-          <button id="copilot-send-btn" type="submit" class="btn-primary chat-send">Send</button>
-        </form>
+        <span id="ai-route-summary" class="mono-pill">AUTO-ROUTING READY</span>
       </div>
 
-      <div class="panel monitor-panel">
+      <div class="copilot-grid">
+        <article class="glass-card copilot-panel">
+          <div class="panel-header">
+            <div>
+              <span class="kicker-label">INTERACTIVE COPILOT</span>
+              <h3>Stryke AI Assistant</h3>
+            </div>
+            <button id="load-suggested-btn" type="button" class="btn-glass btn-xs hidden">Load Suggested Trade</button>
+          </div>
+          <div class="quick-prompts">
+            <button type="button" class="prompt-chip" data-prompt="Optimize slippage on this order">Optimize slippage</button>
+            <button type="button" class="prompt-chip" data-prompt="Stress-test thin book 80% and vol spike 150%">Stress-test thin book</button>
+            <button type="button" class="prompt-chip" data-prompt="What is live BTCUSD spread and funding?">Live spread &amp; funding</button>
+            <button type="button" class="prompt-chip" data-prompt="Check monitor alerts and positions">Positions &amp; alerts</button>
+            <button type="button" class="prompt-chip" data-prompt="Watch SOLUSD">Watch SOLUSD</button>
+            <button type="button" class="prompt-chip" data-prompt="Top active options">Top active options</button>
+          </div>
+          <div id="chat-messages" class="chat-messages">
+            <div class="chat-msg assistant">
+              <div class="chat-meta">Stryke AI Copilot</div>
+              <div class="chat-body">Ask me to analyze live Delta contracts, optimize order slicing for lower slippage, stress-test thin books, manage the background watchlist, or check your alerts and positions.</div>
+            </div>
+          </div>
+          <form id="copilot-form" class="chat-input-row">
+            <input id="copilot-input" type="text" placeholder="e.g. buy 250 ETHUSD at 8x with minimal slippage" autocomplete="off" required />
+            <button id="copilot-send-btn" type="submit" class="btn-gold chat-send">Send</button>
+          </form>
+        </article>
+
+        <article class="glass-card monitor-panel">
+          <div class="panel-header">
+            <div>
+              <span class="kicker-label">BACKGROUND HANDLER</span>
+              <h3>Delta Anomaly Watchdog</h3>
+              <span id="monitor-meta" class="muted-small">Dry-run watchdog &bull; 0 polls</span>
+            </div>
+            <div class="monitor-actions">
+              <button id="monitor-poll-btn" type="button" class="btn-glass btn-xs">Poll Now</button>
+              <button id="monitor-toggle-btn" type="button" class="btn-gold btn-xs">Start Monitor</button>
+            </div>
+          </div>
+          <form id="watch-form" class="watch-row">
+            <input id="watch-symbol-input" type="text" placeholder="Add symbol (e.g. SOLUSD)" />
+            <button type="submit" class="btn-glass btn-xs">Watch</button>
+          </form>
+          <div id="watch-chips" class="watch-chips"></div>
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Symbol</th>
+                  <th>Mark</th>
+                  <th>Spread</th>
+                  <th>Basis</th>
+                  <th>Imbal.</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="monitor-states-body">
+                <tr><td colspan="6" class="muted-small">Click "Poll Now" or "Start Monitor" to fetch live health telemetry.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <h4 class="alerts-heading">Active Anomaly Alerts</h4>
+          <div id="monitor-alerts" class="monitor-alerts">
+            <div class="muted-small">No alerts yet.</div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- 06 // BOTTOM LIVE CRYPTO BOXES & MARKET OVERVIEW TABLE -->
+    <section class="market-bottom-section stagger-item" id="live-markets">
+      <div class="section-head-row">
+        <div>
+          <span class="kicker-label">06 // LIVE CRYPTO UPDATES</span>
+          <h2>Active Delta Exchange Markets.</h2>
+          <p class="muted-copy">Live prices and funding fetched directly from Delta Exchange India. Click any card or row to load into the Risk Console.</p>
+        </div>
+        <span id="market-last-sync" class="mono-pill">SYNCING...</span>
+      </div>
+
+      <div class="live-coin-cards" id="live-coin-cards">
+        <!-- Populated dynamically with live top 4 contracts -->
+      </div>
+
+      <article class="glass-card market-table-card">
         <div class="panel-header">
           <div>
-            <h2>Background Delta Handler</h2>
-            <span id="monitor-meta" class="muted-small">Dry-run watchdog • 0 polls</span>
+            <span class="kicker-label">LIVE UPDATES</span>
+            <h3>Market Overview</h3>
           </div>
-          <div class="monitor-actions">
-            <button id="monitor-poll-btn" type="button" class="btn-small">Poll Now</button>
-            <button id="monitor-toggle-btn" type="button" class="btn-small btn-accent">Start Monitor</button>
-          </div>
+          <span class="mono-pill">PERPETUAL FUTURES</span>
         </div>
-        <form id="watch-form" class="watch-row">
-          <input id="watch-symbol-input" type="text" placeholder="Add symbol (e.g. SOLUSD)" />
-          <button type="submit" class="btn-small">Watch</button>
-        </form>
-        <div id="watch-chips" class="watch-chips"></div>
-        <div class="table-wrap">
-          <table class="data-table">
+        <div class="table-scroll">
+          <table class="market-table">
             <thead>
               <tr>
-                <th>Symbol</th>
-                <th>Mark</th>
-                <th>Spread</th>
-                <th>Basis</th>
-                <th>Imbal.</th>
-                <th>Status</th>
+                <th>No</th>
+                <th>Contract</th>
+                <th>Mark Price</th>
+                <th>Spot Index</th>
+                <th>8h Funding</th>
+                <th>24h Turnover</th>
+                <th>Action</th>
               </tr>
             </thead>
-            <tbody id="monitor-states-body">
-              <tr><td colspan="6" class="muted-small">Click "Poll Now" or "Start Monitor" to fetch live health telemetry.</td></tr>
+            <tbody id="market-overview-tbody">
+              <!-- Populated dynamically from /api/products -->
             </tbody>
           </table>
         </div>
-        <h3 class="alerts-heading">Active Anomaly Alerts</h3>
-        <div id="monitor-alerts" class="monitor-alerts">
-          <div class="muted-small">No alerts yet.</div>
-        </div>
-      </div>
+      </article>
     </section>
   </div>
 
-  <script src="/static/app.js"></script>
+  <script type="module" src="/static/app.js"></script>
 </body>
 </html>
