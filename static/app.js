@@ -1,10 +1,17 @@
 const state = {
   side: "buy",
   lastPayloadJson: "{}",
+  lastPlanJson: "{}",
+  chatHistory: [],
+  suggestedTrade: null,
+  monitorRunning: false,
+  monitorTimer: null,
 };
 
 const els = {
   envBadge: document.getElementById("env-badge"),
+  copilotBadge: document.getElementById("copilot-badge"),
+  monitorBadge: document.getElementById("monitor-badge"),
   dryrunBadge: document.getElementById("dryrun-badge"),
   symbolInput: document.getElementById("symbol-input"),
   symbolDatalist: document.getElementById("symbol-datalist"),
@@ -26,7 +33,25 @@ const els = {
   refreshMarketBtn: document.getElementById("refresh-market-btn"),
   resetScenarioBtn: document.getElementById("reset-scenario-btn"),
   copyJsonBtn: document.getElementById("copy-json-btn"),
+  copyPlanBtn: document.getElementById("copy-plan-btn"),
+  copilotForm: document.getElementById("copilot-form"),
+  copilotInput: document.getElementById("copilot-input"),
+  copilotSendBtn: document.getElementById("copilot-send-btn"),
+  chatMessages: document.getElementById("chat-messages"),
+  loadSuggestedBtn: document.getElementById("load-suggested-btn"),
+  monitorPollBtn: document.getElementById("monitor-poll-btn"),
+  monitorToggleBtn: document.getElementById("monitor-toggle-btn"),
+  watchForm: document.getElementById("watch-form"),
+  watchSymbolInput: document.getElementById("watch-symbol-input"),
 };
+
+const escapeHtml = (value) =>
+  String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
 
 const fmtUsd = (n) =>
   typeof n === "number" && Number.isFinite(n)
@@ -44,6 +69,8 @@ async function loadHealth() {
     const data = await res.json();
     const host = new URL(data.delta_base_url).host;
     els.envBadge.textContent = `LIVE: ${host}`;
+    els.copilotBadge.textContent = data.copilot_mode === "llm" ? "AI: Tool-Calling LLM" : "AI: Local Quant Copilot";
+    els.copilotBadge.className = data.copilot_mode === "llm" ? "pill pill-live" : "pill pill-muted";
     els.dryrunBadge.textContent = data.dry_run ? "DRY_RUN: true (Safe)" : "DRY_RUN: false (LIVE ORDERS)";
     els.dryrunBadge.className = data.dry_run ? "pill pill-safe" : "pill pill-danger";
   } catch (err) {
@@ -151,12 +178,92 @@ function renderEvaluation(data) {
     v2_orders_payload: op.raw_v2_orders_json,
     hedge_order_payload: op.hedge_order,
     signed_headers_preview: op.signed_headers_preview,
+    hedge_signed_headers_preview: op.hedge_signed_headers_preview,
   };
   state.lastPayloadJson = JSON.stringify(displayObj, null, 2);
   document.getElementById("order-json-pre").textContent = state.lastPayloadJson;
   document.getElementById("exec-status-pill").textContent = op.execution_status;
   document.getElementById("sig-preview-note").textContent =
     op.signed_headers_preview?.note || "Order blocked before signing or submission.";
+}
+
+function renderExecutionPlan(plan) {
+  if (!plan) return;
+  const badge = document.getElementById("exec-strategy-badge");
+  badge.textContent = plan.strategy;
+  badge.className = `strategy-badge strategy-${plan.strategy}`;
+  document.getElementById("exec-rationale").textContent = plan.rationale;
+  document.getElementById("exec-single-slip").textContent = `${plan.single_shot_slippage_bps.toFixed(2)} bps`;
+  document.getElementById("exec-planned-slip").textContent = `${plan.planned_slippage_bps.toFixed(2)} bps`;
+  document.getElementById("exec-net-savings").textContent = fmtUsd(plan.net_execution_savings_usd);
+  document.getElementById("exec-imbalance").textContent = `${plan.orderbook_imbalance >= 0 ? "+" : ""}${plan.orderbook_imbalance.toFixed(2)}`;
+  document.getElementById("exec-basis").textContent = `${plan.basis_divergence_bps >= 0 ? "+" : ""}${plan.basis_divergence_bps.toFixed(1)} bps`;
+  document.getElementById("exec-cliff").textContent =
+    plan.liquidity_cliff_bps === null || plan.liquidity_cliff_bps === undefined
+      ? "None"
+      : `${plan.liquidity_cliff_bps.toFixed(1)} bps`;
+
+  const alertsEl = document.getElementById("exec-alerts");
+  alertsEl.innerHTML = (plan.alerts || [])
+    .map((a) => `<div class="exec-alert-item">${escapeHtml(a)}</div>`)
+    .join("");
+
+  const tbody = document.getElementById("exec-slices-body");
+  if (!plan.slices || plan.slices.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="7" class="muted-small">Blocked — no child slices generated.</td></tr>`;
+  } else {
+    tbody.innerHTML = plan.slices
+      .map(
+        (s) =>
+          `<tr><td>#${s.slice_index}</td><td>${s.size}</td><td>${escapeHtml(s.order_type)} / ${escapeHtml(s.time_in_force)}</td><td>${s.post_only ? "yes" : "no"}</td><td>${s.target_price ? "$" + escapeHtml(s.target_price) : "market"}</td><td>+${s.delay_seconds}s</td><td>${s.est_slippage_bps.toFixed(2)} bps</td></tr>`
+      )
+      .join("");
+  }
+  state.lastPlanJson = JSON.stringify(plan, null, 2);
+}
+
+function buildTradePayloadFromForm() {
+  const fundingRaw = els.fundingOverrideInput.value.trim();
+  const limitRaw = els.limitPriceInput.value.trim();
+  return {
+    symbol: els.symbolInput.value.trim().toUpperCase() || "BTCUSD",
+    side: state.side,
+    size: parseInt(els.sizeInput.value, 10) || 1,
+    leverage: parseFloat(els.leverageInput.value) || 10,
+    order_type: els.ordertypeInput.value,
+    limit_price: els.ordertypeInput.value === "limit_order" && limitRaw ? parseFloat(limitRaw) : null,
+    account_equity_usd: parseFloat(els.equityInput.value) || 5000,
+    max_risk_pct: parseFloat(els.maxriskInput.value) || 5,
+    max_slippage_bps: parseFloat(els.maxslipInput.value) || 12,
+    scenario_override: {
+      volatility_shock_pct: parseFloat(els.volShockInput.value) || 0,
+      liquidity_haircut_pct: parseFloat(els.liqHaircutInput.value) || 0,
+      funding_rate_override_pct: fundingRaw === "" ? null : parseFloat(fundingRaw),
+      mark_price_shock_pct: parseFloat(els.priceShockInput.value) || 0,
+    },
+  };
+}
+
+function applyTradeToForm(trade) {
+  if (!trade) return;
+  els.symbolInput.value = trade.symbol || "BTCUSD";
+  state.side = trade.side || "buy";
+  document.querySelectorAll("#side-toggle .seg-btn").forEach((b) => {
+    b.classList.toggle("active", b.dataset.side === state.side);
+  });
+  els.sizeInput.value = trade.size ?? els.sizeInput.value;
+  els.leverageInput.value = trade.leverage ?? els.leverageInput.value;
+  els.leverageVal.textContent = String(els.leverageInput.value);
+  els.ordertypeInput.value = trade.order_type || "market_order";
+  els.limitPriceWrap.classList.toggle("hidden", els.ordertypeInput.value !== "limit_order");
+  els.equityInput.value = trade.account_equity_usd ?? els.equityInput.value;
+  els.maxriskInput.value = trade.max_risk_pct ?? els.maxriskInput.value;
+  els.maxslipInput.value = trade.max_slippage_bps ?? els.maxslipInput.value;
+  const sc = trade.scenario_override || {};
+  els.volShockInput.value = sc.volatility_shock_pct ?? 0;
+  els.liqHaircutInput.value = sc.liquidity_haircut_pct ?? 0;
+  els.fundingOverrideInput.value = sc.funding_rate_override_pct ?? "";
+  els.priceShockInput.value = sc.mark_price_shock_pct ?? 0;
 }
 
 async function fetchLiveMarketOnly() {
@@ -172,44 +279,172 @@ async function fetchLiveMarketOnly() {
 
 async function runEvaluation() {
   els.evaluateBtn.disabled = true;
-  els.evaluateBtn.textContent = "Evaluating Live Delta Market...";
+  els.evaluateBtn.textContent = "Evaluating & Optimizing on Live Delta Book...";
   try {
-    const fundingRaw = els.fundingOverrideInput.value.trim();
-    const limitRaw = els.limitPriceInput.value.trim();
-    const body = {
-      symbol: els.symbolInput.value.trim().toUpperCase() || "BTCUSD",
-      side: state.side,
-      size: parseInt(els.sizeInput.value, 10) || 1,
-      leverage: parseFloat(els.leverageInput.value) || 10,
-      order_type: els.ordertypeInput.value,
-      limit_price: els.ordertypeInput.value === "limit_order" && limitRaw ? parseFloat(limitRaw) : null,
-      account_equity_usd: parseFloat(els.equityInput.value) || 5000,
-      max_risk_pct: parseFloat(els.maxriskInput.value) || 5,
-      max_slippage_bps: parseFloat(els.maxslipInput.value) || 12,
-      scenario_override: {
-        volatility_shock_pct: parseFloat(els.volShockInput.value) || 0,
-        liquidity_haircut_pct: parseFloat(els.liqHaircutInput.value) || 0,
-        funding_rate_override_pct: fundingRaw === "" ? null : parseFloat(fundingRaw),
-        mark_price_shock_pct: parseFloat(els.priceShockInput.value) || 0,
-      },
-    };
-
-    const res = await fetch("/api/evaluate", {
+    const trade = buildTradePayloadFromForm();
+    const res = await fetch("/api/execution-plan", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
+      body: JSON.stringify({ trade, max_slices: 6, prefer_maker: true }),
     });
     const data = await res.json();
     if (!res.ok) {
       throw new Error(data.error || data.detail || "Evaluation failed");
     }
-    renderEvaluation(data);
+    renderEvaluation(data.evaluation);
+    renderExecutionPlan(data.execution_plan);
   } catch (err) {
     document.getElementById("explanation-text").textContent = `Error: ${err.message}`;
   } finally {
     els.evaluateBtn.disabled = false;
     els.evaluateBtn.textContent = "Evaluate Pre-Trade Risk on Live Delta Book";
   }
+}
+
+function appendChatMessage(role, text, meta, traces = []) {
+  const div = document.createElement("div");
+  div.className = `chat-msg ${role}`;
+  const traceHtml =
+    traces && traces.length
+      ? `<div class="trace-list">${traces
+          .map((t) => `<div class="trace-pill">[${escapeHtml(t.tool_name)}] ${escapeHtml(t.summary)}</div>`)
+          .join("")}</div>`
+      : "";
+  div.innerHTML = `<div class="chat-meta">${escapeHtml(meta)}</div><div class="chat-body">${escapeHtml(text)}</div>${traceHtml}`;
+  els.chatMessages.appendChild(div);
+  els.chatMessages.scrollTop = els.chatMessages.scrollHeight;
+}
+
+async function sendCopilotMessage(rawText) {
+  const text = rawText.trim();
+  if (!text) return;
+  appendChatMessage("user", text, "You");
+  els.copilotInput.value = "";
+  els.copilotSendBtn.disabled = true;
+  els.copilotSendBtn.textContent = "...";
+  try {
+    const currentTrade = buildTradePayloadFromForm();
+    const res = await fetch("/api/copilot/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        message: text,
+        history: state.chatHistory.slice(-8),
+        current_trade: currentTrade,
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      throw new Error(data.error || data.detail || "Copilot request failed");
+    }
+    state.chatHistory.push({ role: "user", content: text });
+    state.chatHistory.push({ role: "assistant", content: data.reply });
+    const meta = `${data.provider === "llm" ? "LLM Copilot" : "Local Quant Copilot"} (${data.model})`;
+    appendChatMessage("assistant", data.reply + (data.note ? `\n\n(${data.note})` : ""), meta, data.tool_traces || []);
+
+    if (data.evaluation) renderEvaluation(data.evaluation);
+    if (data.execution_plan) renderExecutionPlan(data.execution_plan);
+    if (data.suggested_trade) {
+      state.suggestedTrade = data.suggested_trade;
+      els.loadSuggestedBtn.classList.remove("hidden");
+    }
+    if (data.alerts && data.alerts.length) {
+      await loadMonitorStatus();
+    }
+  } catch (err) {
+    appendChatMessage("assistant", `Error: ${err.message}`, "System");
+  } finally {
+    els.copilotSendBtn.disabled = false;
+    els.copilotSendBtn.textContent = "Send";
+  }
+}
+
+function renderMonitorStatus(status) {
+  state.monitorRunning = Boolean(status.running);
+  els.monitorBadge.textContent = status.running
+    ? `Monitor: Running (${status.poll_count})`
+    : `Monitor: Idle (${status.poll_count})`;
+  els.monitorBadge.className = status.running ? "pill pill-live" : "pill pill-muted";
+  els.monitorToggleBtn.textContent = status.running ? "Stop Monitor" : "Start Monitor";
+  const skewPart =
+    status.clock_skew_seconds !== null && status.clock_skew_seconds !== undefined
+      ? ` • skew ${status.clock_skew_seconds >= 0 ? "+" : ""}${status.clock_skew_seconds}s`
+      : "";
+  document.getElementById("monitor-meta").textContent =
+    `${status.running ? "Active" : "Paused"} • ${status.poll_count} polls • ${status.positions_count} pos${skewPart}`;
+
+  const chipsEl = document.getElementById("watch-chips");
+  chipsEl.innerHTML = (status.watched_symbols || [])
+    .map(
+      (sym) =>
+        `<span class="watch-chip">${escapeHtml(sym)}<button type="button" data-unwatch="${escapeHtml(sym)}" title="Remove">×</button></span>`
+    )
+    .join("");
+  chipsEl.querySelectorAll("button[data-unwatch]").forEach((btn) => {
+    btn.addEventListener("click", () => updateWatchlist(btn.dataset.unwatch, "remove"));
+  });
+
+  const tbody = document.getElementById("monitor-states-body");
+  const states = status.market_states || [];
+  if (!states.length) {
+    tbody.innerHTML = `<tr><td colspan="6" class="muted-small">No snapshots yet. Click Poll Now or Start Monitor.</td></tr>`;
+  } else {
+    tbody.innerHTML = states
+      .map(
+        (m) =>
+          `<tr><td>${escapeHtml(m.symbol)}</td><td>${fmtPrice(m.mark_price)}</td><td>${m.spread_bps.toFixed(2)} bps</td><td>${m.basis_divergence_bps >= 0 ? "+" : ""}${m.basis_divergence_bps.toFixed(1)} bps</td><td>${m.orderbook_imbalance >= 0 ? "+" : ""}${m.orderbook_imbalance.toFixed(2)}</td><td><span class="status-dot status-${escapeHtml(m.health_status)}">${escapeHtml(m.health_status)}</span></td></tr>`
+      )
+      .join("");
+  }
+
+  const alertsEl = document.getElementById("monitor-alerts");
+  const alerts = status.active_alerts || [];
+  if (!alerts.length) {
+    alertsEl.innerHTML = `<div class="muted-small">No anomaly alerts triggered.</div>`;
+  } else {
+    alertsEl.innerHTML = alerts
+      .slice(0, 8)
+      .map(
+        (a) =>
+          `<div class="alert-card ${escapeHtml(a.severity)}"><strong>[${escapeHtml(a.severity.toUpperCase())}] ${escapeHtml(a.symbol)} · ${escapeHtml(a.kind)}</strong><div>${escapeHtml(a.message)}</div><div class="alert-action">${escapeHtml(a.recommended_action)}</div></div>`
+      )
+      .join("");
+  }
+}
+
+async function loadMonitorStatus() {
+  try {
+    const res = await fetch("/api/monitor/status");
+    if (!res.ok) return;
+    renderMonitorStatus(await res.json());
+  } catch (_) {}
+}
+
+async function pollMonitorNow() {
+  els.monitorPollBtn.disabled = true;
+  try {
+    const res = await fetch("/api/monitor/poll", { method: "POST" });
+    if (res.ok) renderMonitorStatus(await res.json());
+  } finally {
+    els.monitorPollBtn.disabled = false;
+  }
+}
+
+async function toggleMonitor() {
+  const endpoint = state.monitorRunning ? "/api/monitor/stop" : "/api/monitor/start";
+  const res = await fetch(endpoint, { method: "POST" });
+  if (res.ok) renderMonitorStatus(await res.json());
+}
+
+async function updateWatchlist(symbol, action) {
+  const clean = (symbol || "").trim().toUpperCase();
+  if (!clean) return;
+  const res = await fetch("/api/monitor/watch", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ symbol: clean, action }),
+  });
+  if (res.ok) renderMonitorStatus(await res.json());
 }
 
 document.querySelectorAll(".sym-chip").forEach((btn) => {
@@ -304,8 +539,42 @@ els.copyJsonBtn.addEventListener("click", async () => {
   } catch (_) {}
 });
 
+els.copyPlanBtn.addEventListener("click", async () => {
+  try {
+    await navigator.clipboard.writeText(state.lastPlanJson);
+    els.copyPlanBtn.textContent = "Copied!";
+    setTimeout(() => { els.copyPlanBtn.textContent = "Copy Plan JSON"; }, 1200);
+  } catch (_) {}
+});
+
+els.copilotForm.addEventListener("submit", (e) => {
+  e.preventDefault();
+  sendCopilotMessage(els.copilotInput.value);
+});
+
+document.querySelectorAll(".prompt-chip").forEach((btn) => {
+  btn.addEventListener("click", () => sendCopilotMessage(btn.dataset.prompt));
+});
+
+els.loadSuggestedBtn.addEventListener("click", () => {
+  if (state.suggestedTrade) {
+    applyTradeToForm(state.suggestedTrade);
+    els.loadSuggestedBtn.classList.add("hidden");
+  }
+});
+
+els.monitorPollBtn.addEventListener("click", pollMonitorNow);
+els.monitorToggleBtn.addEventListener("click", toggleMonitor);
+els.watchForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  await updateWatchlist(els.watchSymbolInput.value, "add");
+  els.watchSymbolInput.value = "";
+});
+
 (async () => {
   await loadHealth();
   await loadProducts();
   await runEvaluation();
+  await loadMonitorStatus();
+  state.monitorTimer = setInterval(loadMonitorStatus, 8000);
 })();

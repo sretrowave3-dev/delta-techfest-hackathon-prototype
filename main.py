@@ -13,14 +13,26 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
+from ai_copilot import chat_with_copilot
+from background_handler import BackgroundDeltaHandler
 from config import Settings, get_settings
 from delta_client import DeltaAPIError, DeltaExchangeClient
+from execution_optimizer import generate_plan_for_trade
 from model_engine import _to_float, build_market_snapshot, evaluate_trade
 from schemas import (
+    BackgroundMonitorStatus,
+    CopilotChatRequest,
+    CopilotChatResponse,
     EvaluateRequest,
     EvaluationResponse,
+    ExecutePlanRequest,
+    ExecutePlanResponse,
+    ExecutionPlanRequest,
+    ExecutionPlanResponse,
     HealthResponse,
     MarketEndpointResponse,
+    MonitorStartRequest,
+    MonitorWatchRequest,
     ProductSummary,
 )
 
@@ -30,13 +42,18 @@ STATIC_DIR = BASE_DIR / "static"
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """Manage shared DeltaExchangeClient lifecycle across FastAPI startup/shutdown."""
+    """Manage shared DeltaExchangeClient and BackgroundDeltaHandler lifecycle."""
     settings = get_settings()
     client = DeltaExchangeClient(settings=settings)
+    monitor = BackgroundDeltaHandler(settings=settings, delta_client=client)
     app.state.delta_client = client
+    app.state.monitor = monitor
+    if settings.background_monitor_enabled:
+        monitor.start()
     try:
         yield
     finally:
+        await monitor.stop()
         await client.close()
 
 
@@ -68,6 +85,11 @@ def get_delta_client(request: Request) -> DeltaExchangeClient:
     return request.app.state.delta_client
 
 
+def get_monitor(request: Request) -> BackgroundDeltaHandler:
+    """Dependency providing the active BackgroundDeltaHandler."""
+    return request.app.state.monitor
+
+
 @app.exception_handler(DeltaAPIError)
 async def delta_api_error_handler(_: Request, exc: DeltaAPIError) -> JSONResponse:
     """Translate Delta Exchange errors into structured HTTP JSON responses."""
@@ -87,14 +109,20 @@ async def serve_dashboard() -> FileResponse:
 
 
 @app.get("/health", response_model=HealthResponse, tags=["System"])
-async def health_check(settings: Settings = Depends(get_settings)) -> HealthResponse:
-    """Report service health and active Delta Exchange / DRY_RUN configuration."""
+async def health_check(
+    request: Request,
+    settings: Settings = Depends(get_settings),
+) -> HealthResponse:
+    """Report service health and active Delta Exchange / Copilot / Monitor configuration."""
+    monitor: Optional[BackgroundDeltaHandler] = getattr(request.app.state, "monitor", None)
     return HealthResponse(
         status="ok",
         delta_base_url=settings.delta_base_url,
         dry_run=settings.dry_run,
         delta_credentials_configured=settings.has_delta_credentials,
         llm_configured=settings.has_llm_credentials,
+        copilot_mode="llm" if settings.has_llm_credentials else "local_copilot",
+        monitor_running=bool(monitor and monitor.is_running),
         timestamp=datetime.now(timezone.utc),
     )
 
@@ -200,4 +228,110 @@ async def evaluate_pre_trade_risk(
         snapshot=snapshot,
         settings=settings,
         delta_client=delta_client,
+    )
+
+
+@app.post("/api/execution-plan", response_model=ExecutionPlanResponse, tags=["Execution Optimizer"])
+async def create_execution_plan(
+    payload: ExecutionPlanRequest,
+    settings: Settings = Depends(get_settings),
+    delta_client: DeltaExchangeClient = Depends(get_delta_client),
+) -> ExecutionPlanResponse:
+    """Build a slippage-minimizing execution plan (post-only maker, TWAP, iceberg) on live L2 depth."""
+    trade = payload.trade
+    ticker, product, orderbook = await asyncio.gather(
+        delta_client.get_ticker(trade.symbol),
+        delta_client.get_product(trade.symbol),
+        delta_client.get_l2_orderbook(trade.symbol),
+    )
+    snapshot = build_market_snapshot(
+        ticker=ticker,
+        product=product,
+        orderbook=orderbook,
+        scenario=trade.scenario_override,
+    )
+    evaluation, plan = await generate_plan_for_trade(
+        request=trade,
+        snapshot=snapshot,
+        settings=settings,
+        delta_client=delta_client,
+        max_slices=payload.max_slices,
+        slice_interval_seconds=payload.slice_interval_seconds,
+        maker_fee_bps=payload.maker_fee_bps,
+        taker_fee_bps=payload.taker_fee_bps,
+        prefer_maker=payload.prefer_maker,
+    )
+    return ExecutionPlanResponse(evaluation=evaluation, execution_plan=plan)
+
+
+@app.post("/api/execution-plan/execute", response_model=ExecutePlanResponse, tags=["Execution Optimizer"])
+async def execute_planned_slice(
+    payload: ExecutePlanRequest,
+    monitor: BackgroundDeltaHandler = Depends(get_monitor),
+) -> ExecutePlanResponse:
+    """Guarded slice execution: stays strictly dry-run unless server DRY_RUN=false and confirmed=true."""
+    return await monitor.execute_plan_slice(payload)
+
+
+@app.get("/api/monitor/status", response_model=BackgroundMonitorStatus, tags=["Background Handler"])
+async def monitor_status(
+    monitor: BackgroundDeltaHandler = Depends(get_monitor),
+) -> BackgroundMonitorStatus:
+    """Return live telemetry, market microstructure health, and anomaly alerts from the background handler."""
+    return monitor.get_status()
+
+
+@app.post("/api/monitor/start", response_model=BackgroundMonitorStatus, tags=["Background Handler"])
+async def start_monitor(
+    payload: Optional[MonitorStartRequest] = None,
+    monitor: BackgroundDeltaHandler = Depends(get_monitor),
+) -> BackgroundMonitorStatus:
+    """Start the background Delta Exchange anomaly monitor loop."""
+    return monitor.start(
+        symbols=payload.symbols if payload else None,
+        interval_seconds=payload.interval_seconds if payload else None,
+    )
+
+
+@app.post("/api/monitor/stop", response_model=BackgroundMonitorStatus, tags=["Background Handler"])
+async def stop_monitor(
+    monitor: BackgroundDeltaHandler = Depends(get_monitor),
+) -> BackgroundMonitorStatus:
+    """Stop the background Delta Exchange anomaly monitor loop."""
+    return await monitor.stop()
+
+
+@app.post("/api/monitor/poll", response_model=BackgroundMonitorStatus, tags=["Background Handler"])
+async def poll_monitor_now(
+    monitor: BackgroundDeltaHandler = Depends(get_monitor),
+) -> BackgroundMonitorStatus:
+    """Trigger one immediate live poll across watched symbols and authenticated positions."""
+    return await monitor.poll_once()
+
+
+@app.post("/api/monitor/watch", response_model=BackgroundMonitorStatus, tags=["Background Handler"])
+async def watch_symbol(
+    payload: MonitorWatchRequest,
+    monitor: BackgroundDeltaHandler = Depends(get_monitor),
+) -> BackgroundMonitorStatus:
+    """Add or remove a contract symbol from the background monitor watchlist."""
+    monitor.update_watchlist(payload.symbol, action=payload.action)
+    if payload.action == "add":
+        return await monitor.poll_once()
+    return monitor.get_status()
+
+
+@app.post("/api/copilot/chat", response_model=CopilotChatResponse, tags=["AI Copilot"])
+async def copilot_chat(
+    payload: CopilotChatRequest,
+    settings: Settings = Depends(get_settings),
+    delta_client: DeltaExchangeClient = Depends(get_delta_client),
+    monitor: BackgroundDeltaHandler = Depends(get_monitor),
+) -> CopilotChatResponse:
+    """Chat with the unified DeltaGuard AI Copilot backed by live Delta tools and local fallback."""
+    return await chat_with_copilot(
+        request=payload,
+        settings=settings,
+        delta_client=delta_client,
+        monitor=monitor,
     )

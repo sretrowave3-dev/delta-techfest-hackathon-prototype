@@ -28,6 +28,15 @@ class Settings(BaseSettings):
 
     http_timeout_seconds: float = Field(default=10.0, alias="HTTP_TIMEOUT_SECONDS")
 
+    # Execution optimizer defaults (configurable fee assumptions in bps)
+    default_maker_fee_bps: float = Field(default=2.0, alias="DEFAULT_MAKER_FEE_BPS")
+    default_taker_fee_bps: float = Field(default=5.0, alias="DEFAULT_TAKER_FEE_BPS")
+
+    # Background Delta handler (disabled by default to keep tests deterministic; toggleable via API/UI)
+    background_monitor_enabled: bool = Field(default=False, alias="BACKGROUND_MONITOR_ENABLED")
+    monitor_interval_seconds: float = Field(default=15.0, ge=3.0, le=300.0, alias="MONITOR_INTERVAL_SECONDS")
+    monitor_default_symbols: str = Field(default="BTCUSD,ETHUSD", alias="MONITOR_DEFAULT_SYMBOLS")
+
     @property
     def has_delta_credentials(self) -> bool:
         """Return True when both Delta API key and secret are configured."""

@@ -18,6 +18,8 @@
       </div>
       <div class="status-cluster">
         <span id="env-badge" class="pill pill-live">Connecting...</span>
+        <span id="copilot-badge" class="pill pill-muted">AI: Loading...</span>
+        <span id="monitor-badge" class="pill pill-muted">Monitor: Idle</span>
         <span id="dryrun-badge" class="pill pill-safe">DRY_RUN: true</span>
         <a href="/docs" target="_blank" class="btn-ghost">API Docs</a>
       </div>
@@ -241,8 +243,116 @@
             <div id="sig-preview-note" class="muted-small"></div>
           </div>
         </div>
+
+        <div class="panel exec-plan-card" id="exec-plan-card">
+          <div class="panel-header">
+            <div class="title-inline">
+              <h3>Smart Execution &amp; Slippage Optimizer</h3>
+              <span id="exec-strategy-badge" class="strategy-badge strategy-neutral">—</span>
+            </div>
+            <button id="copy-plan-btn" type="button" class="btn-small">Copy Plan JSON</button>
+          </div>
+          <p id="exec-rationale" class="muted-small exec-rationale">
+            Run Evaluate to generate a post-only maker / TWAP / iceberg execution schedule against live Delta L2 depth.
+          </p>
+          <div class="exec-kpis">
+            <div class="exec-kpi"><span>Single-Shot Slip</span><strong id="exec-single-slip">—</strong></div>
+            <div class="exec-kpi"><span>Planned Slip</span><strong id="exec-planned-slip">—</strong></div>
+            <div class="exec-kpi"><span>Est. Net Savings</span><strong id="exec-net-savings">—</strong></div>
+            <div class="exec-kpi"><span>L2 Imbalance</span><strong id="exec-imbalance">—</strong></div>
+            <div class="exec-kpi"><span>Basis (Mark-Spot)</span><strong id="exec-basis">—</strong></div>
+            <div class="exec-kpi"><span>Liquidity Cliff</span><strong id="exec-cliff">—</strong></div>
+          </div>
+          <div id="exec-alerts" class="exec-alerts"></div>
+          <div class="table-wrap">
+            <table class="data-table" id="exec-slices-table">
+              <thead>
+                <tr>
+                  <th>Slice</th>
+                  <th>Size</th>
+                  <th>Type / TIF</th>
+                  <th>Post-Only</th>
+                  <th>Target Price</th>
+                  <th>Delay</th>
+                  <th>Est. Slip</th>
+                </tr>
+              </thead>
+              <tbody id="exec-slices-body">
+                <tr><td colspan="7" class="muted-small">No slices yet.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
       </section>
     </main>
+
+    <section class="lower-grid">
+      <div class="panel copilot-panel">
+        <div class="panel-header">
+          <div>
+            <h2>DeltaGuard AI Copilot</h2>
+            <span id="copilot-subtitle" class="muted-small">Tool-grounded chat over live Delta APIs (dry-run safe)</span>
+          </div>
+          <button id="load-suggested-btn" type="button" class="btn-small hidden">Load Suggested Trade</button>
+        </div>
+        <div class="quick-prompts">
+          <button type="button" class="prompt-chip" data-prompt="Optimize slippage on this order">Optimize slippage</button>
+          <button type="button" class="prompt-chip" data-prompt="Stress-test thin book 80% and vol spike 150%">Stress-test thin book</button>
+          <button type="button" class="prompt-chip" data-prompt="Check monitor alerts and positions">Positions &amp; alerts</button>
+          <button type="button" class="prompt-chip" data-prompt="Watch SOLUSD">Watch SOLUSD</button>
+          <button type="button" class="prompt-chip" data-prompt="Top active options">Top active options</button>
+        </div>
+        <div id="chat-messages" class="chat-messages">
+          <div class="chat-msg assistant">
+            <div class="chat-meta">DeltaGuard Copilot</div>
+            <div class="chat-body">Ask me to analyze live Delta contracts, optimize order slicing for lower slippage, stress-test thin books, manage the background watchlist, or check your alerts/positions.</div>
+          </div>
+        </div>
+        <form id="copilot-form" class="chat-input-row">
+          <input id="copilot-input" type="text" placeholder="e.g. buy 250 ETHUSD at 8x with minimal slippage" autocomplete="off" required />
+          <button id="copilot-send-btn" type="submit" class="btn-primary chat-send">Send</button>
+        </form>
+      </div>
+
+      <div class="panel monitor-panel">
+        <div class="panel-header">
+          <div>
+            <h2>Background Delta Handler</h2>
+            <span id="monitor-meta" class="muted-small">Dry-run watchdog • 0 polls</span>
+          </div>
+          <div class="monitor-actions">
+            <button id="monitor-poll-btn" type="button" class="btn-small">Poll Now</button>
+            <button id="monitor-toggle-btn" type="button" class="btn-small btn-accent">Start Monitor</button>
+          </div>
+        </div>
+        <form id="watch-form" class="watch-row">
+          <input id="watch-symbol-input" type="text" placeholder="Add symbol (e.g. SOLUSD)" />
+          <button type="submit" class="btn-small">Watch</button>
+        </form>
+        <div id="watch-chips" class="watch-chips"></div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Symbol</th>
+                <th>Mark</th>
+                <th>Spread</th>
+                <th>Basis</th>
+                <th>Imbal.</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="monitor-states-body">
+              <tr><td colspan="6" class="muted-small">Click "Poll Now" or "Start Monitor" to fetch live health telemetry.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <h3 class="alerts-heading">Active Anomaly Alerts</h3>
+        <div id="monitor-alerts" class="monitor-alerts">
+          <div class="muted-small">No alerts yet.</div>
+        </div>
+      </div>
+    </section>
   </div>
 
   <script src="/static/app.js"></script>

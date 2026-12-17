@@ -107,6 +107,8 @@ def build_market_snapshot(
     mark_price *= price_mult
     last_price *= price_mult
     spot_price *= price_mult
+    high_24h *= price_mult
+    low_24h *= price_mult
 
     contract_value = _to_float(product.get("contract_value") or ticker.get("contract_value"), 1.0)
     tick_size = _to_float(product.get("tick_size") or ticker.get("tick_size"), 0.5)
@@ -145,15 +147,17 @@ def build_market_snapshot(
     bid_depth_1pct_usd = sum(lvl.notional_usd for lvl in bids if lvl.price >= best_bid * 0.99)
     ask_depth_1pct_usd = sum(lvl.notional_usd for lvl in asks if lvl.price <= best_ask * 1.01)
 
-    funding_rate_8h_pct = _to_float(ticker.get("funding_rate"), 0.0)
+    raw_funding = ticker.get("funding_rate")
+    funding_rate_8h_pct = _to_float(raw_funding, 0.0)
     if scenario and scenario.funding_rate_override_pct is not None:
         funding_rate_8h_pct = scenario.funding_rate_override_pct
         scenario_notes.append(f"8h funding rate overridden to {funding_rate_8h_pct:+.4f}%")
-    annualized_funding_pct = (
-        funding_rate_8h_pct * 3.0 * 365.0
-        if (scenario and scenario.funding_rate_override_pct is not None)
-        else _to_float(product.get("annualized_funding"), funding_rate_8h_pct * 3.0 * 365.0)
-    )
+        annualized_funding_pct = funding_rate_8h_pct * 3.0 * 365.0
+    elif raw_funding is not None and raw_funding != "":
+        # Prefer live ticker funding rate over static product annualized_funding cache
+        annualized_funding_pct = funding_rate_8h_pct * 3.0 * 365.0
+    else:
+        annualized_funding_pct = _to_float(product.get("annualized_funding"), funding_rate_8h_pct * 3.0 * 365.0)
 
     intraday_range_pct = ((high_24h - low_24h) / mid_price * 100.0) if (mid_price > 0 and high_24h > low_24h) else 1.5
     # Parkinson volatility estimator from 24h high-low range
@@ -649,6 +653,7 @@ async def evaluate_trade(
     hedge_spec: Optional[DeltaOrderSpec] = None
     raw_order_json: Optional[dict[str, Any]] = None
     headers_preview: Optional[SignedHeadersPreview] = None
+    hedge_headers_preview: Optional[SignedHeadersPreview] = None
     executed = False
     execution_status = "BLOCKED_BY_RISK_GUARD"
     exchange_response: Optional[dict[str, Any]] = None
@@ -666,7 +671,7 @@ async def evaluate_trade(
             side=request.side.value,
             order_type=request.order_type.value,
             limit_price=limit_str,
-            time_in_force="GTC" if request.order_type == OrderType.LIMIT else "IOC",
+            time_in_force="gtc" if request.order_type == OrderType.LIMIT else "ioc",
             reduce_only=False,
             client_order_id=f"dg_{snapshot.symbol}_{ts_tag}",
         )
@@ -687,10 +692,12 @@ async def evaluate_trade(
                 size=hedge_size,
                 side=hedge_side,
                 order_type="market_order",
-                time_in_force="IOC",
+                time_in_force="ioc",
                 reduce_only=(hedge_product_id == snapshot.product_id),
                 client_order_id=f"dg_hedge_{ts_tag}",
             )
+            hedge_preview_dict = delta_client.preview_order_signature(hedge_spec.model_dump(exclude_none=True))
+            hedge_headers_preview = SignedHeadersPreview(**hedge_preview_dict)
 
         preview_dict = delta_client.preview_order_signature(raw_order_json)
         headers_preview = SignedHeadersPreview(**preview_dict)
@@ -707,6 +714,7 @@ async def evaluate_trade(
         hedge_order=hedge_spec,
         raw_v2_orders_json=raw_order_json,
         signed_headers_preview=headers_preview,
+        hedge_signed_headers_preview=hedge_headers_preview,
         dry_run=effective_dry_run,
         executed=executed,
         execution_status=execution_status,

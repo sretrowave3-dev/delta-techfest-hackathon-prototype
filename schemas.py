@@ -186,7 +186,8 @@ class DeltaOrderSpec(BaseModel):
     side: str
     order_type: str
     limit_price: Optional[str] = None
-    time_in_force: str = "GTC"
+    time_in_force: str = "gtc"
+    post_only: Optional[bool] = None
     reduce_only: bool = False
     client_order_id: Optional[str] = None
 
@@ -198,6 +199,7 @@ class DeltaOrderPayload(BaseModel):
     hedge_order: Optional[DeltaOrderSpec] = None
     raw_v2_orders_json: Optional[dict[str, Any]] = None
     signed_headers_preview: Optional[SignedHeadersPreview] = None
+    hedge_signed_headers_preview: Optional[SignedHeadersPreview] = None
     dry_run: bool
     executed: bool
     execution_status: str
@@ -252,4 +254,206 @@ class HealthResponse(BaseModel):
     dry_run: bool
     delta_credentials_configured: bool
     llm_configured: bool
+    copilot_mode: str = "local_copilot"
+    monitor_running: bool = False
     timestamp: datetime
+
+
+class ExecutionStrategy(str, Enum):
+    SINGLE_TAKER = "SINGLE_TAKER"
+    POST_ONLY_MAKER = "POST_ONLY_MAKER"
+    TWAP_SLICE = "TWAP_SLICE"
+    ICEBERG_MAKER = "ICEBERG_MAKER"
+    BLOCKED = "BLOCKED"
+
+
+class ExecutionSlice(BaseModel):
+    """Single child order in a smart sliced / maker execution schedule."""
+
+    slice_index: int
+    size: int
+    order_type: str
+    time_in_force: str
+    post_only: bool = False
+    target_price: Optional[str] = None
+    delay_seconds: int = 0
+    est_slippage_bps: float = 0.0
+    notional_usd: float = 0.0
+    delta_order: dict[str, Any]
+    signed_headers_preview: SignedHeadersPreview
+
+
+class ExecutionPlanRequest(BaseModel):
+    """Request to build a slippage-minimizing execution plan against live L2 depth."""
+
+    trade: EvaluateRequest
+    max_slices: int = Field(default=6, ge=2, le=12)
+    slice_interval_seconds: Optional[int] = Field(default=None, ge=5, le=300)
+    maker_fee_bps: Optional[float] = Field(default=None, ge=-5.0, le=50.0)
+    taker_fee_bps: Optional[float] = Field(default=None, ge=0.0, le=100.0)
+    prefer_maker: bool = Field(default=True)
+
+
+class ExecutionPlan(BaseModel):
+    """Optimized execution schedule comparing single-shot market vs maker/sliced routing."""
+
+    symbol: str
+    strategy: ExecutionStrategy
+    side: OrderSide
+    requested_size: int
+    planned_size: int
+    risk_decision: DecisionType
+    single_shot_slippage_bps: float
+    planned_slippage_bps: float
+    slippage_savings_bps: float
+    slippage_savings_usd: float
+    maker_fee_bps: float
+    taker_fee_bps: float
+    single_shot_fee_usd: float
+    planned_fee_usd: float
+    fee_delta_usd: float
+    net_execution_savings_usd: float
+    single_shot_all_in_bps: float
+    planned_all_in_bps: float
+    orderbook_imbalance: float
+    liquidity_cliff_bps: Optional[float] = None
+    basis_divergence_bps: float
+    funding_drag_24h_usd: float
+    replenishment_assumption_pct: float = 60.0
+    estimated_duration_seconds: int = 0
+    rationale: str
+    alerts: list[str] = Field(default_factory=list)
+    slices: list[ExecutionSlice] = Field(default_factory=list)
+    dry_run: bool = True
+    executed: bool = False
+    execution_status: str = "PLAN_READY_DRY_RUN"
+    generated_at: datetime
+
+
+class ExecutionPlanResponse(BaseModel):
+    """Combined response for `POST /api/execution-plan`."""
+
+    evaluation: EvaluationResponse
+    execution_plan: ExecutionPlan
+
+
+class ExecutePlanRequest(BaseModel):
+    """Explicit confirmation payload for executing a planned order or slice."""
+
+    trade: EvaluateRequest
+    slice_index: int = Field(default=1, ge=1, le=12)
+    confirmed: bool = Field(default=False)
+    dry_run: bool = Field(default=True)
+    prefer_maker: bool = Field(default=True)
+
+
+class ExecutePlanResponse(BaseModel):
+    """Result of guarded execution attempt (never submits live when DRY_RUN=true)."""
+
+    executed: bool
+    dry_run: bool
+    execution_status: str
+    reason: str
+    slice: Optional[ExecutionSlice] = None
+    exchange_response: Optional[dict[str, Any]] = None
+
+
+class MonitorAlert(BaseModel):
+    """Structured anomaly or risk alert emitted by the background Delta handler."""
+
+    id: str
+    severity: str  # info | warn | critical
+    kind: str
+    symbol: str
+    message: str
+    metric_value: Optional[float] = None
+    threshold: Optional[float] = None
+    recommended_action: str
+    created_at: datetime
+
+
+class MarketHealthState(BaseModel):
+    """Latest microstructure snapshot tracked per watched symbol."""
+
+    symbol: str
+    mark_price: float
+    spot_price: float
+    spread_bps: float
+    basis_divergence_bps: float
+    orderbook_imbalance: float
+    bid_depth_1pct_usd: float
+    ask_depth_1pct_usd: float
+    funding_rate_8h_pct: float
+    annualized_funding_pct: float
+    estimated_daily_vol_pct: float
+    liquidity_cliff_bps: Optional[float] = None
+    health_status: str = "healthy"
+    updated_at: datetime
+    last_error: Optional[str] = None
+
+
+class BackgroundMonitorStatus(BaseModel):
+    """Live telemetry for the async background Delta monitor & watchdog."""
+
+    running: bool
+    auto_enabled: bool
+    interval_seconds: float
+    watched_symbols: list[str]
+    poll_count: int
+    last_poll_at: Optional[datetime] = None
+    last_error: Optional[str] = None
+    clock_skew_seconds: Optional[float] = None
+    credentials_active: bool
+    positions_count: int = 0
+    market_states: list[MarketHealthState] = Field(default_factory=list)
+    active_alerts: list[MonitorAlert] = Field(default_factory=list)
+
+
+class MonitorStartRequest(BaseModel):
+    symbols: Optional[list[str]] = None
+    interval_seconds: Optional[float] = Field(default=None, ge=3.0, le=300.0)
+
+
+class MonitorWatchRequest(BaseModel):
+    symbol: str = Field(min_length=2, max_length=64)
+    action: str = Field(default="add", pattern="^(add|remove)$")
+
+    @field_validator("symbol")
+    @classmethod
+    def normalize_watch_symbol(cls, value: str) -> str:
+        return value.strip().upper()
+
+
+class CopilotChatMessage(BaseModel):
+    role: str = Field(pattern="^(user|assistant)$")
+    content: str = Field(min_length=1, max_length=4000)
+
+
+class CopilotToolTrace(BaseModel):
+    """Transparent record of live Delta tools invoked by the copilot."""
+
+    tool_name: str
+    summary: str
+    data: dict[str, Any] = Field(default_factory=dict)
+
+
+class CopilotChatRequest(BaseModel):
+    """Interactive chat request for the unified DeltaGuard AI Copilot."""
+
+    message: str = Field(min_length=1, max_length=2000)
+    history: list[CopilotChatMessage] = Field(default_factory=list)
+    current_trade: Optional[EvaluateRequest] = None
+
+
+class CopilotChatResponse(BaseModel):
+    """Structured AI copilot reply with live tool traces and actionable state."""
+
+    reply: str
+    provider: str  # "llm" | "local_copilot"
+    model: str
+    suggested_trade: Optional[EvaluateRequest] = None
+    evaluation: Optional[EvaluationResponse] = None
+    execution_plan: Optional[ExecutionPlan] = None
+    tool_traces: list[CopilotToolTrace] = Field(default_factory=list)
+    alerts: list[MonitorAlert] = Field(default_factory=list)
+    note: Optional[str] = None
