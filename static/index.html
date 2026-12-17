@@ -69,7 +69,7 @@
         <button id="replay-tutorial-btn" type="button" class="btn-glass btn-xs" aria-label="Replay onboarding guide">
           Guide
         </button>
-        <button id="open-signup-btn" type="button" class="btn-gold btn-xs" aria-label="Sign up">
+        <button id="open-signup-btn" type="button" class="btn-gold btn-xs" aria-label="Sign up on Delta Exchange India">
           Sign Up
         </button>
       </div>
@@ -412,6 +412,7 @@
             </div>
             <div class="status-banner-wrap">
               <span id="status-banner-pill" class="status-banner status-banner-neutral">READY</span>
+              <button id="send-tg-verdict-btn" type="button" class="btn-glass btn-xs">Notify Telegram</button>
               <span id="ob-updated" class="mono-pill">—</span>
             </div>
           </div>
@@ -612,6 +613,26 @@
           <div id="monitor-alerts" class="monitor-alerts">
             <div class="muted-small">No alerts yet.</div>
           </div>
+
+          <div class="telegram-box">
+            <div class="telegram-head">
+              <span class="kicker-label" style="margin:0;">TELEGRAM ALERTS</span>
+              <span id="tg-status-pill" class="status-pill status-pill-muted">SETUP NEEDED</span>
+            </div>
+            <form id="tg-config-form" class="tg-row">
+              <input id="tg-chat-id-input" type="text" placeholder="Telegram Chat ID" />
+              <select id="tg-severity-select" aria-label="Minimum alert severity">
+                <option value="warn" selected>Warn+</option>
+                <option value="critical">Critical</option>
+                <option value="info">All</option>
+              </select>
+              <button type="submit" class="btn-glass btn-xs">Save</button>
+              <button id="tg-test-btn" type="button" class="btn-gold btn-xs">Send Test</button>
+            </form>
+            <div id="tg-feedback" class="muted-small tg-feedback">
+              Connect your @BotFather bot token on the server to push instant risk alerts to Telegram.
+            </div>
+          </div>
         </article>
       </div>
     </section>
@@ -661,33 +682,61 @@
     </section>
   </div>
 
-  <!-- Right-Side Sign Up Slide-In Drawer -->
+  <!-- Right-Side Delta Exchange India Account & Sign Up Drawer -->
   <div class="signup-backdrop" id="signup-backdrop" aria-hidden="true"></div>
   <aside class="signup-drawer" id="signup-drawer" role="dialog" aria-modal="true" aria-labelledby="signup-title" aria-hidden="true">
     <div class="signup-head">
       <div>
-        <span class="kicker-label">STRYKE ACCOUNT</span>
-        <h2 id="signup-title">Create your account</h2>
+        <span class="kicker-label">DELTA EXCHANGE INDIA</span>
+        <h2 id="signup-title">Sign up securely on Delta</h2>
       </div>
       <button type="button" class="signup-close" id="close-signup-btn" aria-label="Close sign up">&times;</button>
     </div>
 
-    <form id="signup-form" class="form-stack signup-form">
+    <div class="delta-auth-box">
       <p class="muted-copy signup-sub">
-        Save your trader profile, experience level, and default risk limit for faster trade checks.
+        All user accounts, KYC, passwords, and 2FA are handled directly by <strong>Delta Exchange India</strong>. Stryke never asks for or stores your password.
       </p>
-      <label>
-        <span>Full Name or Handle</span>
-        <input id="signup-name" type="text" placeholder="e.g. Alex Rivera" minlength="2" maxlength="48" required />
-      </label>
-      <label>
-        <span>Email Address</span>
-        <input id="signup-email" type="email" placeholder="you@domain.com" required />
-      </label>
-      <label>
-        <span>Password</span>
-        <input id="signup-password" type="password" placeholder="Minimum 8 characters" minlength="8" autocomplete="new-password" required />
-      </label>
+
+      <div class="delta-conn-status">
+        <span class="delta-conn-label">Account Link Status</span>
+        <span id="drawer-link-status" class="status-pill status-pill-muted">Public Market Mode</span>
+      </div>
+
+      <a
+        href="https://india.delta.exchange/signup"
+        target="_blank"
+        rel="noopener noreferrer"
+        class="btn-gold btn-full"
+      >
+        Sign Up on Delta Exchange India &#8599;
+      </a>
+      <a
+        href="https://india.delta.exchange/login"
+        target="_blank"
+        rel="noopener noreferrer"
+        class="btn-glass btn-full"
+      >
+        Log In on Delta Exchange India &#8599;
+      </a>
+      <a
+        href="https://www.delta.exchange/app/account/manageapikeys"
+        target="_blank"
+        rel="noopener noreferrer"
+        class="btn-glass btn-full"
+      >
+        Manage API Keys on Delta &#8599;
+      </a>
+
+      <ol class="delta-steps">
+        <li>Create your account &amp; enable 2FA directly on Delta Exchange India.</li>
+        <li>Keep using Stryke in free <strong>Paper Mode</strong>, or create an IP-whitelisted read/trade API key on Delta for live position tracking.</li>
+        <li>Credentials remain solely under Delta's security (no OAuth password sharing).</li>
+      </ol>
+    </div>
+
+    <form id="prefs-form" class="form-stack signup-form prefs-section">
+      <span class="kicker-label">LOCAL RISK PREFERENCES</span>
       <div class="form-row two-col">
         <label>
           <span>Experience</span>
@@ -711,25 +760,11 @@
           <option value="XRPUSD">XRPUSD — XRP Perpetual</option>
         </select>
       </label>
-      <div id="signup-error" class="signup-error hidden"></div>
-      <button type="submit" class="btn-gold btn-full">Create Free Account</button>
-      <p class="signup-note">
-        Profile preferences stay saved in this browser. Passwords are never stored in browser storage.
+      <button type="submit" class="btn-glass btn-full">Save Risk Preferences</button>
+      <p id="prefs-saved-note" class="signup-note">
+        Saved locally in this browser — no email or password collected.
       </p>
     </form>
-
-    <div id="signup-profile" class="signup-profile hidden">
-      <div class="profile-avatar" id="profile-avatar">ST</div>
-      <h3 id="profile-name">Trader</h3>
-      <p id="profile-email" class="muted-small">—</p>
-      <dl class="kv-list profile-stats">
-        <div><dt>Experience</dt><dd id="profile-experience">—</dd></div>
-        <div><dt>Default Risk Limit</dt><dd id="profile-risk">—</dd></div>
-        <div><dt>Preferred Market</dt><dd id="profile-market">—</dd></div>
-      </dl>
-      <button type="button" id="apply-profile-btn" class="btn-gold btn-full">Apply to Console</button>
-      <button type="button" id="signout-btn" class="btn-glass btn-full">Sign Out</button>
-    </div>
   </aside>
 
   <script type="module" src="/static/app.js"></script>

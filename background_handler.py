@@ -7,7 +7,7 @@ import logging
 import uuid
 from collections import deque
 from datetime import datetime, timezone
-from typing import Optional
+from typing import Any, Optional
 
 from config import Settings
 from delta_client import DeltaExchangeClient
@@ -36,9 +36,16 @@ class BackgroundDeltaHandler:
     Strictly plan-only / dry-run by default. Never submits live orders automatically.
     """
 
-    def __init__(self, settings: Settings, delta_client: DeltaExchangeClient) -> None:
+    def __init__(
+        self,
+        settings: Settings,
+        delta_client: DeltaExchangeClient,
+        telegram_notifier: Optional[Any] = None,
+    ) -> None:
         self.settings = settings
         self.delta_client = delta_client
+        self.telegram_notifier = telegram_notifier
+        self._notify_tasks: set[asyncio.Task[Any]] = set()
         self.interval_seconds: float = float(settings.monitor_interval_seconds)
         self.watched_symbols: list[str] = self._parse_default_symbols(settings.monitor_default_symbols)
 
@@ -148,19 +155,22 @@ class BackgroundDeltaHandler:
         if last_ts is not None and (now_mono - last_ts) < cooldown_sec:
             return
         self._last_alert_ts[dedupe_key] = now_mono
-        self._alerts.appendleft(
-            MonitorAlert(
-                id=uuid.uuid4().hex[:10],
-                severity=severity,
-                kind=kind,
-                symbol=symbol,
-                message=message,
-                metric_value=metric_value,
-                threshold=threshold,
-                recommended_action=recommended_action,
-                created_at=datetime.now(timezone.utc),
-            )
+        alert = MonitorAlert(
+            id=uuid.uuid4().hex[:10],
+            severity=severity,
+            kind=kind,
+            symbol=symbol,
+            message=message,
+            metric_value=metric_value,
+            threshold=threshold,
+            recommended_action=recommended_action,
+            created_at=datetime.now(timezone.utc),
         )
+        self._alerts.appendleft(alert)
+        if self.telegram_notifier is not None and getattr(self.telegram_notifier, "is_configured", False):
+            task = asyncio.create_task(self.telegram_notifier.send_alert(alert))
+            self._notify_tasks.add(task)
+            task.add_done_callback(self._notify_tasks.discard)
 
     async def _poll_symbol(self, symbol: str) -> None:
         try:

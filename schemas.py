@@ -293,7 +293,46 @@ class HealthResponse(BaseModel):
     ai_providers: list[str] = Field(default_factory=list)
     auto_routing: bool = True
     monitor_running: bool = False
+    telegram_configured: bool = False
     timestamp: datetime
+
+
+class TelegramStatusResponse(BaseModel):
+    token_configured: bool
+    chat_id_configured: bool
+    configured: bool
+    enabled: bool
+    min_severity: str
+    chat_id_masked: str
+    sent_count: int
+    failed_count: int
+    last_sent_at: Optional[datetime] = None
+    last_error: Optional[str] = None
+
+
+class TelegramConfigRequest(BaseModel):
+    chat_id: Optional[str] = Field(default=None, max_length=64)
+    min_severity: Optional[str] = Field(default=None, pattern="^(info|warn|critical)$")
+    enabled: Optional[bool] = None
+
+
+class TelegramTestRequest(BaseModel):
+    chat_id: Optional[str] = Field(default=None, max_length=64)
+
+
+class TelegramTradeAlertRequest(BaseModel):
+    symbol: str = Field(min_length=2, max_length=64)
+    decision: DecisionType
+    risk_score: float = Field(ge=0.0, le=100.0)
+    summary: str = Field(min_length=1, max_length=1200)
+    chat_id: Optional[str] = Field(default=None, max_length=64)
+
+
+class TelegramSendResponse(BaseModel):
+    sent: bool
+    reason: str
+    message_id: Optional[int] = None
+    status: TelegramStatusResponse
 
 
 class ExecutionStrategy(str, Enum):

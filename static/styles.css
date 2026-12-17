@@ -808,6 +808,37 @@ input[type="range"] { padding: 8px 0; border: none; background: transparent; acc
 .alert-card strong { font-family: var(--font-mono); }
 .alert-card .alert-action { color: var(--text-muted); font-size: 0.72rem; margin-top: 2px; }
 
+.telegram-box {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--glass-border);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.telegram-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.tg-row {
+  display: grid;
+  grid-template-columns: 1fr 94px auto auto;
+  gap: 6px;
+  align-items: center;
+}
+.tg-row input, .tg-row select {
+  padding: 6px 9px;
+  font-size: 0.76rem;
+}
+@media (max-width: 540px) {
+  .tg-row { grid-template-columns: 1fr 1fr; }
+}
+.tg-feedback { font-size: 0.71rem; line-height: 1.4; }
+.tg-feedback.is-ok { color: var(--safe); }
+.tg-feedback.is-err { color: var(--caution); }
+
 /* 06 // Bottom Live Crypto Boxes & Market Overview Table */
 .market-bottom-section { margin-top: 12px; content-visibility: auto; contain-intrinsic-size: 0 560px; }
 
@@ -891,15 +922,50 @@ input[type="range"] { padding: 8px 0; border: none; background: transparent; acc
 }
 .signup-close:hover { border-color: var(--gold-border); color: var(--gold-bright); }
 
-.signup-sub { margin: 0 0 6px; font-size: 0.86rem; line-height: 1.5; }
-.signup-error {
-  padding: 8px 10px;
-  border-radius: 10px;
-  background: var(--danger-bg);
-  border: 1px solid var(--danger-border);
-  color: var(--danger);
-  font-size: 0.8rem;
+.delta-auth-box {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
 }
+
+.delta-conn-status {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid var(--glass-border);
+  margin: 2px 0 4px;
+}
+.delta-conn-label {
+  font-family: var(--font-mono);
+  font-size: 0.71rem;
+  color: var(--text-secondary);
+}
+
+.delta-steps {
+  margin: 6px 0 0;
+  padding: 12px 14px 12px 28px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: var(--text-secondary);
+  font-size: 0.79rem;
+  line-height: 1.5;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.delta-steps strong { color: var(--text-primary); }
+
+.prefs-section {
+  padding-top: 16px;
+  border-top: 1px solid var(--glass-border);
+}
+
+.signup-sub { margin: 0; font-size: 0.86rem; line-height: 1.5; }
 .signup-note {
   margin: 2px 0 0;
   font-size: 0.74rem;
@@ -907,29 +973,6 @@ input[type="range"] { padding: 8px 0; border: none; background: transparent; acc
   text-align: center;
   line-height: 1.45;
 }
-
-.signup-profile {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 12px;
-  padding-top: 12px;
-}
-.profile-avatar {
-  width: 58px;
-  height: 58px;
-  border-radius: 50%;
-  background: linear-gradient(135deg, var(--gold-primary), var(--gold-bright));
-  color: #050505;
-  font-family: var(--font-mono);
-  font-size: 1.15rem;
-  font-weight: 700;
-  display: grid;
-  place-items: center;
-  box-shadow: var(--gold-glow);
-}
-.signup-profile h3 { margin: 0; font-size: 1.2rem; font-weight: 500; }
-.profile-stats { width: 100%; margin: 6px 0 8px; }
 
 .live-coin-cards {
   display: grid;

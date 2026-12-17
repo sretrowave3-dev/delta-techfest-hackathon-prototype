@@ -66,6 +66,17 @@ class Settings(BaseSettings):
     monitor_interval_seconds: float = Field(default=15.0, ge=3.0, le=300.0, alias="MONITOR_INTERVAL_SECONDS")
     monitor_default_symbols: str = Field(default="BTCUSD,ETHUSD", alias="MONITOR_DEFAULT_SYMBOLS")
 
+    # Telegram Bot push notifications (optional; create bot via @BotFather)
+    telegram_bot_token: str = Field(default="", alias="TELEGRAM_BOT_TOKEN")
+    telegram_chat_id: str = Field(default="", alias="TELEGRAM_CHAT_ID")
+    telegram_alerts_enabled: bool = Field(default=True, alias="TELEGRAM_ALERTS_ENABLED")
+    telegram_min_severity: str = Field(default="warn", alias="TELEGRAM_MIN_SEVERITY")
+
+    @property
+    def has_telegram_credentials(self) -> bool:
+        """Return True when both Telegram bot token and chat ID are configured."""
+        return bool(self.telegram_bot_token.strip() and self.telegram_chat_id.strip())
+
     @property
     def has_delta_credentials(self) -> bool:
         """Return True when both Delta API key and secret are configured."""

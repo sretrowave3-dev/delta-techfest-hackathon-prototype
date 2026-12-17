@@ -20,7 +20,7 @@ const state = {
   lastMonitorSig: "",
 };
 
-const ACCOUNT_STORAGE_KEY = "stryke_user_profile";
+const PREFS_STORAGE_KEY = "stryke_risk_prefs";
 
 const els = {
   envBadge: document.getElementById("env-badge"),
@@ -62,23 +62,19 @@ const els = {
   closeSignupBtn: document.getElementById("close-signup-btn"),
   signupBackdrop: document.getElementById("signup-backdrop"),
   signupDrawer: document.getElementById("signup-drawer"),
-  signupForm: document.getElementById("signup-form"),
-  signupName: document.getElementById("signup-name"),
-  signupEmail: document.getElementById("signup-email"),
-  signupPassword: document.getElementById("signup-password"),
+  drawerLinkStatus: document.getElementById("drawer-link-status"),
+  prefsForm: document.getElementById("prefs-form"),
   signupExperience: document.getElementById("signup-experience"),
   signupRisk: document.getElementById("signup-risk"),
   signupMarket: document.getElementById("signup-market"),
-  signupError: document.getElementById("signup-error"),
-  signupProfile: document.getElementById("signup-profile"),
-  profileAvatar: document.getElementById("profile-avatar"),
-  profileName: document.getElementById("profile-name"),
-  profileEmail: document.getElementById("profile-email"),
-  profileExperience: document.getElementById("profile-experience"),
-  profileRisk: document.getElementById("profile-risk"),
-  profileMarket: document.getElementById("profile-market"),
-  applyProfileBtn: document.getElementById("apply-profile-btn"),
-  signoutBtn: document.getElementById("signout-btn"),
+  prefsSavedNote: document.getElementById("prefs-saved-note"),
+  sendTgVerdictBtn: document.getElementById("send-tg-verdict-btn"),
+  tgStatusPill: document.getElementById("tg-status-pill"),
+  tgConfigForm: document.getElementById("tg-config-form"),
+  tgChatIdInput: document.getElementById("tg-chat-id-input"),
+  tgSeveritySelect: document.getElementById("tg-severity-select"),
+  tgTestBtn: document.getElementById("tg-test-btn"),
+  tgFeedback: document.getElementById("tg-feedback"),
 };
 
 const escapeHtml = (value) =>
@@ -420,6 +416,14 @@ async function loadHealth() {
     document.getElementById("flow-hmac-mini").textContent = data.delta_credentials_configured
       ? "Account Connected"
       : "Safe Preview";
+    if (els.drawerLinkStatus) {
+      els.drawerLinkStatus.textContent = data.delta_credentials_configured
+        ? "Delta API Linked"
+        : "Public Market Mode";
+      els.drawerLinkStatus.className = data.delta_credentials_configured
+        ? "status-pill status-pill-live"
+        : "status-pill status-pill-muted";
+    }
   } catch (err) {
     els.envText.textContent = "OFFLINE";
     els.envBadge.className = "status-pill status-pill-danger";
@@ -1232,39 +1236,13 @@ els.watchForm.addEventListener("submit", async (e) => {
   els.watchSymbolInput.value = "";
 });
 
-/* Right-Side Sign Up Drawer (never stores passwords in localStorage) */
-function loadSavedAccount() {
+/* Right-Side Delta Exchange India Account Drawer & Local Risk Preferences (zero credentials stored) */
+function loadSavedPrefs() {
   try {
-    const raw = localStorage.getItem(ACCOUNT_STORAGE_KEY);
+    const raw = localStorage.getItem(PREFS_STORAGE_KEY);
     return raw ? JSON.parse(raw) : null;
   } catch (_) {
     return null;
-  }
-}
-
-function getInitials(name) {
-  const parts = String(name || "ST").trim().split(/\s+/).filter(Boolean);
-  return (parts.slice(0, 2).map((p) => p[0]).join("") || "ST").toUpperCase();
-}
-
-function renderAccountUI(profile) {
-  if (profile) {
-    const first = String(profile.name || "Trader").trim().split(/\s+/)[0];
-    els.openSignupBtn.textContent = first;
-    els.openSignupBtn.className = "btn-glass btn-xs";
-    els.signupForm.classList.add("hidden");
-    els.signupProfile.classList.remove("hidden");
-    els.profileAvatar.textContent = getInitials(profile.name);
-    els.profileName.textContent = profile.name;
-    els.profileEmail.textContent = profile.email;
-    els.profileExperience.textContent = profile.experience || "Intermediate";
-    els.profileRisk.textContent = `${profile.maxRiskPct}% of equity`;
-    els.profileMarket.textContent = profile.preferredMarket || "BTCUSD";
-  } else {
-    els.openSignupBtn.textContent = "Sign Up";
-    els.openSignupBtn.className = "btn-gold btn-xs";
-    els.signupForm.classList.remove("hidden");
-    els.signupProfile.classList.add("hidden");
   }
 }
 
@@ -1282,13 +1260,18 @@ function closeSignupDrawer() {
   els.signupBackdrop.setAttribute("aria-hidden", "true");
 }
 
-function applyProfileToConsole(profile) {
-  if (!profile) return;
-  if (profile.maxRiskPct) els.maxriskInput.value = profile.maxRiskPct;
-  if (profile.preferredMarket) {
-    els.symbolInput.value = profile.preferredMarket;
+function applyPrefsToConsole(prefs) {
+  if (!prefs) return;
+  if (prefs.experience) els.signupExperience.value = prefs.experience;
+  if (prefs.maxRiskPct) {
+    els.signupRisk.value = prefs.maxRiskPct;
+    els.maxriskInput.value = prefs.maxRiskPct;
+  }
+  if (prefs.preferredMarket) {
+    els.signupMarket.value = prefs.preferredMarket;
+    els.symbolInput.value = prefs.preferredMarket;
     document.querySelectorAll(".sym-chip").forEach((b) => {
-      b.classList.toggle("active", b.dataset.symbol === profile.preferredMarket);
+      b.classList.toggle("active", b.dataset.symbol === prefs.preferredMarket);
     });
   }
 }
@@ -1302,50 +1285,131 @@ window.addEventListener("keydown", (e) => {
   }
 });
 
-els.signupForm.addEventListener("submit", async (e) => {
+els.prefsForm.addEventListener("submit", async (e) => {
   e.preventDefault();
-  const name = els.signupName.value.trim();
-  const email = els.signupEmail.value.trim();
-  const password = els.signupPassword.value;
-  const maxRiskPct = parseFloat(els.signupRisk.value) || 5.0;
-  const experience = els.signupExperience.value;
-  const preferredMarket = els.signupMarket.value;
+  const prefs = {
+    experience: els.signupExperience.value,
+    maxRiskPct: parseFloat(els.signupRisk.value) || 5.0,
+    preferredMarket: els.signupMarket.value,
+  };
+  try {
+    localStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify(prefs));
+  } catch (_) {}
+  applyPrefsToConsole(prefs);
+  els.prefsSavedNote.textContent = "Preferences saved & applied to console.";
+  setTimeout(() => {
+    els.prefsSavedNote.textContent = "Saved locally in this browser — no email or password collected.";
+  }, 2400);
+  await runEvaluation();
+});
 
-  if (name.length < 2 || !email.includes("@") || password.length < 8) {
-    els.signupError.textContent = "Enter a valid name, email, and an 8+ character password.";
-    els.signupError.classList.remove("hidden");
-    return;
+/* Telegram Bot Notifications */
+function setTgFeedback(text, kind = "") {
+  if (!els.tgFeedback) return;
+  els.tgFeedback.textContent = text;
+  els.tgFeedback.className = kind ? `muted-small tg-feedback is-${kind}` : "muted-small tg-feedback";
+}
+
+function renderTelegramStatus(st) {
+  if (!st || !els.tgStatusPill) return;
+  if (st.configured && st.enabled) {
+    els.tgStatusPill.textContent = `CONNECTED (${st.sent_count} SENT)`;
+    els.tgStatusPill.className = "status-pill status-pill-live";
+  } else if (st.token_configured) {
+    els.tgStatusPill.textContent = "ADD CHAT ID";
+    els.tgStatusPill.className = "status-pill status-pill-gold";
+  } else {
+    els.tgStatusPill.textContent = "SETUP NEEDED";
+    els.tgStatusPill.className = "status-pill status-pill-muted";
   }
-  els.signupError.classList.add("hidden");
-  // Save only non-sensitive profile preferences; never persist passwords in browser storage.
-  const profile = { name, email, experience, maxRiskPct, preferredMarket, createdAt: new Date().toISOString() };
+  if (els.tgSeveritySelect && st.min_severity) {
+    els.tgSeveritySelect.value = st.min_severity;
+  }
+  if (els.tgChatIdInput && !els.tgChatIdInput.value && st.chat_id_configured) {
+    els.tgChatIdInput.placeholder = `Saved (${st.chat_id_masked})`;
+  }
+}
+
+async function loadTelegramStatus() {
   try {
-    localStorage.setItem(ACCOUNT_STORAGE_KEY, JSON.stringify(profile));
+    const res = await fetch("/api/telegram/status");
+    if (!res.ok) return;
+    renderTelegramStatus(await res.json());
   } catch (_) {}
-  els.signupPassword.value = "";
-  renderAccountUI(profile);
-  applyProfileToConsole(profile);
-  await runEvaluation();
+}
+
+els.tgConfigForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const payload = { min_severity: els.tgSeveritySelect.value, enabled: true };
+  const typedChat = els.tgChatIdInput.value.trim();
+  if (typedChat) payload.chat_id = typedChat;
+  try {
+    const res = await fetch("/api/telegram/config", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) throw new Error("Failed to save Telegram settings");
+    renderTelegramStatus(await res.json());
+    setTgFeedback("Telegram alert preferences saved.", "ok");
+  } catch (err) {
+    setTgFeedback(err.message, "err");
+  }
 });
 
-els.applyProfileBtn.addEventListener("click", async () => {
-  applyProfileToConsole(loadSavedAccount());
-  closeSignupDrawer();
-  await runEvaluation();
+els.tgTestBtn.addEventListener("click", async () => {
+  els.tgTestBtn.disabled = true;
+  try {
+    const typedChat = els.tgChatIdInput.value.trim();
+    const res = await fetch("/api/telegram/test", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ chat_id: typedChat || null }),
+    });
+    const data = await res.json();
+    if (data.status) renderTelegramStatus(data.status);
+    setTgFeedback(data.reason, data.sent ? "ok" : "err");
+  } catch (err) {
+    setTgFeedback(`Unable to send test: ${err.message}`, "err");
+  } finally {
+    els.tgTestBtn.disabled = false;
+  }
 });
 
-els.signoutBtn.addEventListener("click", () => {
+els.sendTgVerdictBtn.addEventListener("click", async () => {
+  const ev = state.lastEvaluationData;
+  if (!ev) return;
+  els.sendTgVerdictBtn.disabled = true;
   try {
-    localStorage.removeItem(ACCOUNT_STORAGE_KEY);
-  } catch (_) {}
-  els.signupForm.reset();
-  renderAccountUI(null);
+    const typedChat = els.tgChatIdInput.value.trim();
+    const res = await fetch("/api/telegram/send-alert", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        symbol: ev.market_snapshot.symbol,
+        decision: ev.decision,
+        risk_score: ev.detected_signal.risk_score,
+        summary: ev.explanation,
+        chat_id: typedChat || null,
+      }),
+    });
+    const data = await res.json();
+    if (data.status) renderTelegramStatus(data.status);
+    setTgFeedback(data.reason, data.sent ? "ok" : "err");
+    els.sendTgVerdictBtn.textContent = data.sent ? "Sent!" : "Setup Needed";
+    setTimeout(() => {
+      els.sendTgVerdictBtn.textContent = "Notify Telegram";
+    }, 2000);
+  } catch (err) {
+    setTgFeedback(`Telegram error: ${err.message}`, "err");
+  } finally {
+    els.sendTgVerdictBtn.disabled = false;
+  }
 });
 
 (async () => {
-  const existingProfile = loadSavedAccount();
-  renderAccountUI(existingProfile);
-  if (existingProfile) applyProfileToConsole(existingProfile);
+  const savedPrefs = loadSavedPrefs();
+  if (savedPrefs) applyPrefsToConsole(savedPrefs);
   initParallaxBackground();
   initOnboardingTutorial(tutorialHooks);
   await Promise.allSettled([
@@ -1353,6 +1417,7 @@ els.signoutBtn.addEventListener("click", () => {
     loadProducts(),
     runEvaluation(),
     loadMonitorStatus(),
+    loadTelegramStatus(),
   ]);
   startLiveStreamLoop();
 })();

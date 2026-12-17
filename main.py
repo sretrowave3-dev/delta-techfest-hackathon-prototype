@@ -20,6 +20,7 @@ from config import Settings, get_settings
 from delta_client import DeltaAPIError, DeltaExchangeClient
 from execution_optimizer import generate_plan_for_trade
 from model_engine import _to_float, build_market_snapshot, evaluate_trade
+from telegram_notifier import TelegramNotifier
 from schemas import (
     BackgroundMonitorStatus,
     CopilotChatRequest,
@@ -37,6 +38,11 @@ from schemas import (
     MonitorStartRequest,
     MonitorWatchRequest,
     ProductSummary,
+    TelegramConfigRequest,
+    TelegramSendResponse,
+    TelegramStatusResponse,
+    TelegramTestRequest,
+    TelegramTradeAlertRequest,
 )
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -45,13 +51,19 @@ STATIC_DIR = BASE_DIR / "static"
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """Manage shared DeltaExchangeClient, AIRouter, and BackgroundDeltaHandler lifecycle."""
+    """Manage shared DeltaExchangeClient, AIRouter, TelegramNotifier, and monitor lifecycle."""
     settings = get_settings()
     client = DeltaExchangeClient(settings=settings)
     ai_router = AIRouter(settings=settings)
-    monitor = BackgroundDeltaHandler(settings=settings, delta_client=client)
+    telegram_notifier = TelegramNotifier(settings=settings)
+    monitor = BackgroundDeltaHandler(
+        settings=settings,
+        delta_client=client,
+        telegram_notifier=telegram_notifier,
+    )
     app.state.delta_client = client
     app.state.ai_router = ai_router
+    app.state.telegram_notifier = telegram_notifier
     app.state.monitor = monitor
     if settings.background_monitor_enabled:
         monitor.start()
@@ -59,6 +71,7 @@ async def lifespan(app: FastAPI):
         yield
     finally:
         await monitor.stop()
+        await telegram_notifier.close()
         await ai_router.close()
         await client.close()
 
@@ -101,6 +114,11 @@ def get_ai_router(request: Request) -> Optional[AIRouter]:
     return getattr(request.app.state, "ai_router", None)
 
 
+def get_telegram_notifier(request: Request) -> TelegramNotifier:
+    """Dependency providing the shared TelegramNotifier."""
+    return request.app.state.telegram_notifier
+
+
 @app.exception_handler(DeltaAPIError)
 async def delta_api_error_handler(_: Request, exc: DeltaAPIError) -> JSONResponse:
     """Translate Delta Exchange errors into structured HTTP JSON responses."""
@@ -136,6 +154,7 @@ async def health_check(
         ai_providers=settings.configured_ai_providers,
         auto_routing=settings.ai_auto_routing,
         monitor_running=bool(monitor and monitor.is_running),
+        telegram_configured=bool(settings.has_telegram_credentials),
         timestamp=datetime.now(timezone.utc),
     )
 
@@ -423,4 +442,61 @@ async def copilot_chat(
         delta_client=delta_client,
         monitor=monitor,
         ai_router=ai_router,
+    )
+
+
+@app.get("/api/telegram/status", response_model=TelegramStatusResponse, tags=["Telegram Alerts"])
+async def telegram_status(
+    notifier: TelegramNotifier = Depends(get_telegram_notifier),
+) -> TelegramStatusResponse:
+    """Return safe Telegram notification status (never exposes bot token)."""
+    return notifier.get_status()
+
+
+@app.post("/api/telegram/config", response_model=TelegramStatusResponse, tags=["Telegram Alerts"])
+async def update_telegram_config(
+    payload: TelegramConfigRequest,
+    notifier: TelegramNotifier = Depends(get_telegram_notifier),
+) -> TelegramStatusResponse:
+    """Update Telegram chat ID, minimum alert severity, or enabled toggle at runtime."""
+    return notifier.update_config(
+        chat_id=payload.chat_id,
+        min_severity=payload.min_severity,
+        enabled=payload.enabled,
+    )
+
+
+@app.post("/api/telegram/test", response_model=TelegramSendResponse, tags=["Telegram Alerts"])
+async def test_telegram_notification(
+    payload: Optional[TelegramTestRequest] = None,
+    notifier: TelegramNotifier = Depends(get_telegram_notifier),
+) -> TelegramSendResponse:
+    """Send a test ping to verify Telegram Bot notification delivery."""
+    res = await notifier.send_test_notification(chat_id=payload.chat_id if payload else None)
+    return TelegramSendResponse(
+        sent=res["sent"],
+        reason=res["reason"],
+        message_id=res["message_id"],
+        status=notifier.get_status(),
+    )
+
+
+@app.post("/api/telegram/send-alert", response_model=TelegramSendResponse, tags=["Telegram Alerts"])
+async def send_telegram_trade_alert(
+    payload: TelegramTradeAlertRequest,
+    notifier: TelegramNotifier = Depends(get_telegram_notifier),
+) -> TelegramSendResponse:
+    """Send the current pre-trade Risk Guard verdict directly to Telegram."""
+    res = await notifier.send_trade_alert(
+        symbol=payload.symbol,
+        decision=payload.decision.value,
+        risk_score=payload.risk_score,
+        summary=payload.summary,
+        chat_id=payload.chat_id,
+    )
+    return TelegramSendResponse(
+        sent=res["sent"],
+        reason=res["reason"],
+        message_id=res["message_id"],
+        status=notifier.get_status(),
     )

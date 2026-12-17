@@ -16,6 +16,8 @@ def _isolate_tests_from_local_env(monkeypatch: pytest.MonkeyPatch) -> None:
         "LLM_API_KEY",
         "DELTA_API_KEY",
         "DELTA_API_SECRET",
+        "TELEGRAM_BOT_TOKEN",
+        "TELEGRAM_CHAT_ID",
     ):
         monkeypatch.setenv(key, "")
     monkeypatch.setenv("DRY_RUN", "true")
