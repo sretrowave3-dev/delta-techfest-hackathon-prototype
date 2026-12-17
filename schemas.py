@@ -92,6 +92,10 @@ class EvaluateRequest(BaseModel):
         default=None,
         description="Optional per-request override; can only enforce dry-run safety, never bypass global DRY_RUN=true.",
     )
+    use_ai_explanation: bool = Field(
+        default=False,
+        description="When False (default), returns the instant deterministic quant brief so UI never blocks on LLM latency.",
+    )
     scenario_override: Optional[MarketScenarioOverride] = Field(default=None)
 
     @field_validator("symbol")
@@ -246,6 +250,37 @@ class ProductSummary(BaseModel):
     turnover_usd: float
     funding_rate_8h_pct: float
     mark_iv: Optional[float] = None
+
+
+class ExplainBriefRequest(BaseModel):
+    """Non-blocking request to upgrade a deterministic risk brief using the fast AI tier."""
+
+    decision: DecisionType
+    symbol: str
+    side: OrderSide
+    size: int
+    leverage: float
+    mark_price: float
+    estimated_daily_vol_pct: float
+    funding_rate_8h_pct: float
+    annualized_funding_pct: float
+    notional_usd: float
+    parametric_var_95_usd: float
+    var_to_equity_pct: float
+    orderbook_slippage_bps: float
+    max_slippage_bps: float
+    liquidation_distance_pct: float
+    recommended_size_contracts: int
+    hedge_ratio_suggestion: float = 0.0
+    primary_triggers: list[str] = Field(default_factory=list)
+    fallback_explanation: str = ""
+
+
+class ExplainBriefResponse(BaseModel):
+    explanation: str
+    provider: str
+    model: str
+    latency_ms: Optional[float] = None
 
 
 class HealthResponse(BaseModel):

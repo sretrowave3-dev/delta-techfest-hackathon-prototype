@@ -486,7 +486,7 @@ async def generate_plan_for_trade(
     """Run risk evaluation in forced dry-run mode and construct the execution plan."""
     from model_engine import evaluate_trade
 
-    safe_request = request.model_copy(update={"dry_run": True})
+    safe_request = request.model_copy(update={"dry_run": True, "use_ai_explanation": False})
     evaluation = await evaluate_trade(
         request=safe_request,
         snapshot=snapshot,

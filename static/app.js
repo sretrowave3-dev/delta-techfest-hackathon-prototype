@@ -12,7 +12,15 @@ const state = {
   chatHistory: [],
   suggestedTrade: null,
   monitorRunning: false,
+  aiEnabled: false,
+  evalAbort: null,
+  explainAbort: null,
+  evalSeq: 0,
+  lastProductsSig: "",
+  lastMonitorSig: "",
 };
+
+const ACCOUNT_STORAGE_KEY = "stryke_user_profile";
 
 const els = {
   envBadge: document.getElementById("env-badge"),
@@ -21,7 +29,6 @@ const els = {
   copilotBadge: document.getElementById("copilot-badge"),
   monitorBadge: document.getElementById("monitor-badge"),
   dryrunBadge: document.getElementById("dryrun-badge"),
-  authBadge: document.getElementById("auth-badge"),
   aiRouteSummary: document.getElementById("ai-route-summary"),
   symbolInput: document.getElementById("symbol-input"),
   symbolDatalist: document.getElementById("symbol-datalist"),
@@ -42,8 +49,6 @@ const els = {
   evaluateBtn: document.getElementById("evaluate-btn"),
   refreshMarketBtn: document.getElementById("refresh-market-btn"),
   resetScenarioBtn: document.getElementById("reset-scenario-btn"),
-  copyJsonBtn: document.getElementById("copy-json-btn"),
-  copyPlanBtn: document.getElementById("copy-plan-btn"),
   copilotForm: document.getElementById("copilot-form"),
   copilotInput: document.getElementById("copilot-input"),
   copilotSendBtn: document.getElementById("copilot-send-btn"),
@@ -53,6 +58,27 @@ const els = {
   monitorToggleBtn: document.getElementById("monitor-toggle-btn"),
   watchForm: document.getElementById("watch-form"),
   watchSymbolInput: document.getElementById("watch-symbol-input"),
+  openSignupBtn: document.getElementById("open-signup-btn"),
+  closeSignupBtn: document.getElementById("close-signup-btn"),
+  signupBackdrop: document.getElementById("signup-backdrop"),
+  signupDrawer: document.getElementById("signup-drawer"),
+  signupForm: document.getElementById("signup-form"),
+  signupName: document.getElementById("signup-name"),
+  signupEmail: document.getElementById("signup-email"),
+  signupPassword: document.getElementById("signup-password"),
+  signupExperience: document.getElementById("signup-experience"),
+  signupRisk: document.getElementById("signup-risk"),
+  signupMarket: document.getElementById("signup-market"),
+  signupError: document.getElementById("signup-error"),
+  signupProfile: document.getElementById("signup-profile"),
+  profileAvatar: document.getElementById("profile-avatar"),
+  profileName: document.getElementById("profile-name"),
+  profileEmail: document.getElementById("profile-email"),
+  profileExperience: document.getElementById("profile-experience"),
+  profileRisk: document.getElementById("profile-risk"),
+  profileMarket: document.getElementById("profile-market"),
+  applyProfileBtn: document.getElementById("apply-profile-btn"),
+  signoutBtn: document.getElementById("signout-btn"),
 };
 
 const escapeHtml = (value) =>
@@ -117,7 +143,8 @@ function animateNumber(el, target, formatter, duration = 340) {
 }
 
 /* ==========================================================================
-   Animated Glowing Wave-Ribbon + Vertical Drop-Line Chart (from strykeViv)
+   Animated Glowing Wave-Ribbon + Vertical Drop-Line Chart (60fps-optimized)
+   Caches gradients on resize, eliminates canvas shadowBlur, pauses offscreen
    ========================================================================== */
 (function initWaveDropChart() {
   const canvas = document.getElementById("liquidity-wave-chart");
@@ -125,16 +152,57 @@ function animateNumber(el, target, formatter, duration = 340) {
   const ctx = canvas.getContext("2d");
   const prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   let phase = 0;
+  let lastDrawTs = 0;
+  let isVisible = true;
+  let chartW = 520;
+  let chartH = 175;
+  let cachedDropGrad = null;
+  let cachedAreaGrad = null;
+  let cachedRibbonGold = null;
+  let cachedRibbonWhite = null;
+
+  function buildGradients(w, h) {
+    const baseLineY = h - 22;
+    cachedDropGrad = ctx.createLinearGradient(0, 26, 0, baseLineY);
+    cachedDropGrad.addColorStop(0, "rgba(245, 196, 107, 0.65)");
+    cachedDropGrad.addColorStop(0.6, "rgba(212, 162, 76, 0.20)");
+    cachedDropGrad.addColorStop(1, "rgba(255, 255, 255, 0.02)");
+
+    cachedAreaGrad = ctx.createLinearGradient(0, 20, 0, baseLineY);
+    cachedAreaGrad.addColorStop(0, "rgba(245, 196, 107, 0.22)");
+    cachedAreaGrad.addColorStop(1, "rgba(245, 196, 107, 0)");
+
+    cachedRibbonGold = ctx.createLinearGradient(0, 0, w, h);
+    cachedRibbonGold.addColorStop(0, "rgba(245, 196, 107, 0.07)");
+    cachedRibbonGold.addColorStop(1, "rgba(0, 0, 0, 0)");
+
+    cachedRibbonWhite = ctx.createLinearGradient(0, 0, w, h);
+    cachedRibbonWhite.addColorStop(0, "rgba(255, 255, 255, 0.035)");
+    cachedRibbonWhite.addColorStop(1, "rgba(0, 0, 0, 0)");
+  }
 
   function resize() {
     const rect = canvas.parentElement.getBoundingClientRect();
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = Math.max(300, Math.floor(rect.width * dpr));
-    canvas.height = Math.max(150, Math.floor(rect.height * dpr));
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    chartW = rect.width || 520;
+    chartH = rect.height || 175;
+    canvas.width = Math.max(300, Math.floor(chartW * dpr));
+    canvas.height = Math.max(150, Math.floor(chartH * dpr));
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    buildGradients(chartW, chartH);
   }
   resize();
   window.addEventListener("resize", resize, { passive: true });
+
+  if ("IntersectionObserver" in window) {
+    const io = new IntersectionObserver(
+      (entries) => {
+        isVisible = Boolean(entries[0]?.isIntersecting);
+      },
+      { threshold: 0.05 }
+    );
+    io.observe(canvas);
+  }
 
   function getPoints(w, h) {
     const snap = state.lastSnapshot;
@@ -162,7 +230,7 @@ function animateNumber(el, target, formatter, duration = 340) {
     const usableW = w - padL - padR;
     const usableH = h - padT - padB;
 
-    const cols = 34;
+    const cols = 30;
     const pts = [];
     for (let i = 0; i < cols; i++) {
       const t = i / (cols - 1);
@@ -170,7 +238,7 @@ function animateNumber(el, target, formatter, duration = 340) {
       const item = sorted[srcIdx];
       const depthNorm = item.vol / maxVol;
       const baseCurve = Math.pow(t, 0.85) * 0.68 + depthNorm * 0.32;
-      const breathe = prefersReduced ? 0 : Math.sin(phase * 1.6 + i * 0.32) * 3.2;
+      const breathe = prefersReduced ? 0 : Math.sin(phase * 1.6 + i * 0.32) * 3.0;
       pts.push({
         x: padL + t * usableW,
         y: h - padB - Math.min(1, Math.max(0.06, baseCurve)) * usableH + breathe,
@@ -181,62 +249,53 @@ function animateNumber(el, target, formatter, duration = 340) {
     return pts;
   }
 
-  function drawFrame() {
-    if (!document.hidden) {
-      const rect = canvas.parentElement.getBoundingClientRect();
-      const w = rect.width || 520;
-      const h = rect.height || 175;
+  function drawFrame(now) {
+    if (!document.hidden && isVisible && now - lastDrawTs >= 33) {
+      lastDrawTs = now;
+      const w = chartW;
+      const h = chartH;
       ctx.clearRect(0, 0, w, h);
 
-      for (let r = 0; r < 3; r++) {
+      for (let r = 0; r < 2; r++) {
         ctx.beginPath();
-        for (let x = 0; x <= w; x += 14) {
+        for (let x = 0; x <= w; x += 22) {
           const y =
-            h * (0.48 + r * 0.08) -
+            h * (0.48 + r * 0.1) -
             (x / Math.max(1, w)) * h * 0.25 +
-            Math.sin(x * 0.012 + phase * (0.9 + r * 0.25) + r * 1.3) * (16 + r * 6);
+            Math.sin(x * 0.012 + phase * (0.9 + r * 0.25) + r * 1.3) * (15 + r * 6);
           if (x === 0) ctx.moveTo(x, y);
           else ctx.lineTo(x, y);
         }
         ctx.lineTo(w, h);
         ctx.lineTo(0, h);
         ctx.closePath();
-        const rGrad = ctx.createLinearGradient(0, 0, w, h);
-        rGrad.addColorStop(0, r === 0 ? "rgba(245, 196, 107, 0.07)" : "rgba(255, 255, 255, 0.035)");
-        rGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
-        ctx.fillStyle = rGrad;
+        ctx.fillStyle = r === 0 ? cachedRibbonGold : cachedRibbonWhite;
         ctx.fill();
       }
 
       const pts = getPoints(w, h);
       const baseLineY = h - 22;
 
+      // Single batched path + cached gradient for all vertical drop-lines
+      ctx.beginPath();
       for (let i = 0; i < pts.length; i++) {
         const p = pts[i];
-        const lGrad = ctx.createLinearGradient(p.x, p.y, p.x, baseLineY);
-        lGrad.addColorStop(0, "rgba(245, 196, 107, 0.72)");
-        lGrad.addColorStop(0.6, "rgba(212, 162, 76, 0.22)");
-        lGrad.addColorStop(1, "rgba(255, 255, 255, 0.02)");
-        ctx.beginPath();
         ctx.moveTo(p.x, p.y);
         ctx.lineTo(p.x, baseLineY);
-        ctx.strokeStyle = lGrad;
-        ctx.lineWidth = 1.3;
-        ctx.stroke();
       }
+      ctx.strokeStyle = cachedDropGrad;
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
 
       ctx.beginPath();
       ctx.moveTo(pts[0].x, baseLineY);
       pts.forEach((p) => ctx.lineTo(p.x, p.y));
       ctx.lineTo(pts[pts.length - 1].x, baseLineY);
       ctx.closePath();
-      const areaGrad = ctx.createLinearGradient(0, 20, 0, baseLineY);
-      areaGrad.addColorStop(0, "rgba(245, 196, 107, 0.24)");
-      areaGrad.addColorStop(1, "rgba(245, 196, 107, 0)");
-      ctx.fillStyle = areaGrad;
+      ctx.fillStyle = cachedAreaGrad;
       ctx.fill();
 
-      ctx.save();
+      // Build spline once and stroke twice (soft outer glow + crisp core; zero shadowBlur)
       ctx.beginPath();
       ctx.moveTo(pts[0].x, pts[0].y);
       for (let i = 1; i < pts.length - 1; i++) {
@@ -246,12 +305,14 @@ function animateNumber(el, target, formatter, duration = 340) {
       }
       const last = pts[pts.length - 1];
       ctx.lineTo(last.x, last.y);
-      ctx.strokeStyle = "#F5C46B";
-      ctx.lineWidth = 2.6;
-      ctx.shadowColor = "rgba(245, 196, 107, 0.9)";
-      ctx.shadowBlur = 14;
+
+      ctx.strokeStyle = "rgba(245, 196, 107, 0.25)";
+      ctx.lineWidth = 7.0;
       ctx.stroke();
-      ctx.restore();
+
+      ctx.strokeStyle = "#F5C46B";
+      ctx.lineWidth = 2.4;
+      ctx.stroke();
 
       if (!prefersReduced) {
         const prog = (phase * 0.28) % 1;
@@ -261,22 +322,23 @@ function animateNumber(el, target, formatter, duration = 340) {
         const tx = pts[idx].x + (pts[idx + 1].x - pts[idx].x) * frac;
         const ty = pts[idx].y + (pts[idx + 1].y - pts[idx].y) * frac;
         ctx.beginPath();
-        ctx.arc(tx, ty, 3.6, 0, Math.PI * 2);
-        ctx.fillStyle = "#FFFFFF";
-        ctx.shadowColor = "#F5C46B";
-        ctx.shadowBlur = 14;
+        ctx.arc(tx, ty, 6.5, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(245, 196, 107, 0.28)";
         ctx.fill();
-        ctx.shadowBlur = 0;
+        ctx.beginPath();
+        ctx.arc(tx, ty, 3.2, 0, Math.PI * 2);
+        ctx.fillStyle = "#FFFFFF";
+        ctx.fill();
       }
 
       ctx.beginPath();
-      ctx.arc(last.x, last.y, 4.5, 0, Math.PI * 2);
+      ctx.arc(last.x, last.y, 4.2, 0, Math.PI * 2);
       ctx.fillStyle = "#FFFFFF";
       ctx.fill();
       ctx.beginPath();
-      ctx.arc(last.x, last.y, 9 + Math.sin(phase * 3) * 2.5, 0, Math.PI * 2);
-      ctx.strokeStyle = "rgba(245, 196, 107, 0.65)";
-      ctx.lineWidth = 1.5;
+      ctx.arc(last.x, last.y, 9 + Math.sin(phase * 3) * 2.2, 0, Math.PI * 2);
+      ctx.strokeStyle = "rgba(245, 196, 107, 0.6)";
+      ctx.lineWidth = 1.4;
       ctx.stroke();
 
       ctx.font = '600 10px "JetBrains Mono", monospace';
@@ -292,49 +354,74 @@ function animateNumber(el, target, formatter, duration = 340) {
         ctx.fillText(text, lx, ly);
       });
 
-      if (!prefersReduced) phase += 0.025;
+      if (!prefersReduced) phase += 0.045;
     }
     requestAnimationFrame(drawFrame);
   }
   requestAnimationFrame(drawFrame);
 })();
 
+function mapStrategyLabel(strategy) {
+  const labels = {
+    SINGLE_TAKER: "Single Market",
+    POST_ONLY_MAKER: "Post-Only Maker",
+    TWAP_SLICE: "TWAP Sliced",
+    ICEBERG_MAKER: "Iceberg Maker",
+    BLOCKED: "Blocked",
+  };
+  return labels[strategy] || strategy || "—";
+}
+
+function mapToolLabel(name) {
+  const labels = {
+    get_live_market: "Market Check",
+    list_top_products: "Top Markets",
+    evaluate_and_optimize_trade: "Risk & Execution Plan",
+    get_monitor_and_positions: "Watchdog Check",
+    manage_monitor: "Watchlist Update",
+  };
+  return labels[name] || "Live Check";
+}
+
+function mapExecutionStatusLabel(status) {
+  const labels = {
+    DRY_RUN_SIGNED_READY: "Ready (Paper)",
+    DRY_RUN_PAYLOAD_READY: "Ready (Paper)",
+    BLOCKED_BY_RISK_GUARD: "Blocked",
+    SUBMITTED_TO_DELTA: "Order Sent",
+    TOUR_DEMO_PREVIEW: "Guide Preview",
+  };
+  return labels[status] || "Ready";
+}
+
+function mapOrderTypeLabel(orderType, tif) {
+  const base = orderType === "limit_order" ? "Limit" : "Market";
+  return tif ? `${base} (${tif.toUpperCase()})` : base;
+}
+
 async function loadHealth() {
   try {
     const res = await fetch("/health");
     const data = await res.json();
-    const host = new URL(data.delta_base_url).host;
-    els.envText.textContent = `LIVE: ${host}`;
-    els.dryrunBadge.textContent = data.dry_run ? "DRY_RUN: TRUE" : "DRY_RUN: FALSE (LIVE)";
+    els.envText.textContent = "DELTA LIVE";
+    els.dryrunBadge.textContent = data.dry_run ? "PAPER MODE" : "LIVE TRADING";
     els.dryrunBadge.className = data.dry_run ? "status-pill status-pill-gold" : "status-pill status-pill-danger";
-    els.authBadge.textContent = data.delta_credentials_configured ? "HMAC: SIGNED" : "HMAC: PUBLIC";
-    els.authBadge.className = data.delta_credentials_configured
-      ? "status-pill status-pill-gold"
-      : "status-pill status-pill-muted";
 
-    const providers = Array.isArray(data.ai_providers) && data.ai_providers.length
-      ? data.ai_providers.join("+").toUpperCase()
-      : "";
+    const hasAi = Array.isArray(data.ai_providers) && data.ai_providers.length > 0;
+    state.aiEnabled = hasAi;
     if (els.copilotBadge) {
-      if (providers) {
-        els.copilotBadge.textContent = `AI: ${providers}${data.auto_routing ? " AUTO" : ""}`;
-        els.copilotBadge.className = "status-pill status-pill-live";
-      } else {
-        els.copilotBadge.textContent = "AI: LOCAL QUANT";
-        els.copilotBadge.className = "status-pill status-pill-muted";
-      }
+      els.copilotBadge.textContent = hasAi ? "AI ONLINE" : "AI READY";
+      els.copilotBadge.className = hasAi ? "status-pill status-pill-live" : "status-pill status-pill-muted";
     }
     if (els.aiRouteSummary) {
-      els.aiRouteSummary.textContent = providers
-        ? `${providers} • ${data.auto_routing ? "FAST AUTO-ROUTING" : "STATIC"}`
-        : "LOCAL TOOL-GROUNDED MODE";
+      els.aiRouteSummary.textContent = hasAi ? "AI ASSISTANT ONLINE" : "ASSISTANT READY";
     }
 
     document.getElementById("flow-hmac-mini").textContent = data.delta_credentials_configured
-      ? "HMAC-SHA256 Ready"
-      : "Public Preview";
+      ? "Account Connected"
+      : "Safe Preview";
   } catch (err) {
-    els.envText.textContent = "BACKEND OFFLINE";
+    els.envText.textContent = "OFFLINE";
     els.envBadge.className = "status-pill status-pill-danger";
   }
 }
@@ -360,6 +447,12 @@ function renderBottomMarkets(products) {
   if (syncEl) {
     syncEl.textContent = `SYNCED • ${new Date().toLocaleTimeString()}`;
   }
+
+  const sig = JSON.stringify(
+    products.slice(0, 8).map((p) => [p.symbol, p.mark_price, p.funding_rate_8h_pct])
+  );
+  if (sig === state.lastProductsSig) return;
+  state.lastProductsSig = sig;
 
   const top4 = products.slice(0, 4);
   cardsEl.innerHTML = top4
@@ -537,7 +630,7 @@ function renderEvaluation(data, isDemo = false) {
   document.getElementById("flow-slip").textContent = `Slip ${sig.orderbook_slippage_bps.toFixed(2)} bps`;
   document.getElementById("flow-verdict").textContent = data.decision;
   document.getElementById("flow-regime").textContent = sig.regime;
-  document.getElementById("flow-exec").textContent = data.delta_order_payload.execution_status;
+  document.getElementById("flow-exec").textContent = mapExecutionStatusLabel(data.delta_order_payload.execution_status);
 
   updateRiskBreakdown(
     parseFloat(els.maxslipInput.value) || 12,
@@ -572,28 +665,40 @@ function renderEvaluation(data, isDemo = false) {
   document.getElementById("val-buffer-big").textContent = `+${val.liquidation_buffer_gain_pct.toFixed(2)}%`;
 
   const op = data.delta_order_payload;
-  const displayObj = {
-    decision: data.decision,
-    dry_run: op.dry_run,
-    executed: op.executed,
-    execution_status: op.execution_status,
-    v2_orders_payload: op.raw_v2_orders_json,
-    hedge_order_payload: op.hedge_order,
-    signed_headers_preview: op.signed_headers_preview,
-    hedge_signed_headers_preview: op.hedge_signed_headers_preview,
-  };
-  state.lastPayloadJson = JSON.stringify(displayObj, null, 2);
-  document.getElementById("order-json-pre").textContent = state.lastPayloadJson;
-  document.getElementById("exec-status-pill").textContent = op.execution_status;
-  document.getElementById("sig-preview-note").textContent =
-    op.signed_headers_preview?.note || "Order blocked before signing or submission.";
+  const primary = op.primary_order;
+  const hedge = op.hedge_order;
+  const friendlyStatus = mapExecutionStatusLabel(op.execution_status);
+
+  document.getElementById("exec-status-pill").textContent = friendlyStatus;
+  document.getElementById("ticket-symbol").textContent = data.market_snapshot.symbol;
+  document.getElementById("ticket-side-size").textContent = primary
+    ? `${primary.side.toUpperCase()} • ${primary.size} cts`
+    : "Blocked (0 cts)";
+  document.getElementById("ticket-type").textContent = primary
+    ? mapOrderTypeLabel(primary.order_type, primary.time_in_force)
+    : "—";
+  document.getElementById("ticket-price").textContent = primary
+    ? (primary.limit_price ? `$${primary.limit_price}` : fmtPrice(sig.estimated_fill_price))
+    : "—";
+  document.getElementById("ticket-hedge").textContent = hedge
+    ? `${hedge.side.toUpperCase()} ${hedge.size} cts`
+    : "None";
+  document.getElementById("ticket-mode").textContent = op.dry_run
+    ? "Paper Mode (Safe)"
+    : "Live Trading";
+  document.getElementById("ticket-note").textContent =
+    data.decision === "BLOCK"
+      ? "Order was paused to protect your account from excessive risk or thin liquidity."
+      : op.dry_run
+        ? "Prepared safely in Paper Mode—no real funds were committed."
+        : "Order submitted to Delta Exchange.";
 }
 
 function renderExecutionPlan(plan) {
   if (!plan) return;
   const badge = document.getElementById("exec-strategy-badge");
   if (badge) {
-    badge.textContent = plan.strategy;
+    badge.textContent = mapStrategyLabel(plan.strategy);
     badge.className = `strategy-badge strategy-${plan.strategy}`;
   }
   document.getElementById("exec-rationale").textContent = plan.rationale;
@@ -614,16 +719,15 @@ function renderExecutionPlan(plan) {
 
   const tbody = document.getElementById("exec-slices-body");
   if (!plan.slices || plan.slices.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="7" class="muted-small">Blocked — no child slices generated.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="7" class="muted-small">Order paused — no slices scheduled.</td></tr>`;
   } else {
     tbody.innerHTML = plan.slices
       .map(
         (s) =>
-          `<tr><td>#${s.slice_index}</td><td>${s.size}</td><td>${escapeHtml(s.order_type)} / ${escapeHtml(s.time_in_force)}</td><td>${s.post_only ? "yes" : "no"}</td><td>${s.target_price ? "$" + escapeHtml(s.target_price) : "market"}</td><td>+${s.delay_seconds}s</td><td>${s.est_slippage_bps.toFixed(2)} bps</td></tr>`
+          `<tr><td>#${s.slice_index}</td><td>${s.size}</td><td>${escapeHtml(mapOrderTypeLabel(s.order_type, s.time_in_force))}</td><td>${s.post_only ? "Yes" : "No"}</td><td>${s.target_price ? "$" + escapeHtml(s.target_price) : "Market"}</td><td>+${s.delay_seconds}s</td><td>${s.est_slippage_bps.toFixed(2)} bps</td></tr>`
       )
       .join("");
   }
-  state.lastPlanJson = JSON.stringify(plan, null, 2);
 }
 
 function buildTradePayloadFromForm() {
@@ -686,28 +790,88 @@ async function fetchLiveMarketOnly() {
   renderSnapshot(data.market_snapshot);
 }
 
+async function enhanceExplanationWithAI(trade, evaluation, seq) {
+  if (!state.aiEnabled || state.isTourActive) return;
+  if (state.explainAbort) state.explainAbort.abort();
+  const controller = new AbortController();
+  state.explainAbort = controller;
+  try {
+    const snap = evaluation.market_snapshot;
+    const sig = evaluation.detected_signal;
+    const res = await fetch("/api/ai/explain", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      signal: controller.signal,
+      body: JSON.stringify({
+        decision: evaluation.decision,
+        symbol: snap.symbol,
+        side: trade.side,
+        size: trade.size,
+        leverage: trade.leverage,
+        mark_price: snap.mark_price,
+        estimated_daily_vol_pct: snap.estimated_daily_vol_pct,
+        funding_rate_8h_pct: snap.funding_rate_8h_pct,
+        annualized_funding_pct: snap.annualized_funding_pct,
+        notional_usd: sig.notional_usd,
+        parametric_var_95_usd: sig.parametric_var_95_usd,
+        var_to_equity_pct: sig.var_to_equity_pct,
+        orderbook_slippage_bps: sig.orderbook_slippage_bps,
+        max_slippage_bps: trade.max_slippage_bps,
+        liquidation_distance_pct: sig.liquidation_distance_pct,
+        recommended_size_contracts: sig.recommended_size_contracts,
+        hedge_ratio_suggestion: sig.hedge_ratio_suggestion,
+        primary_triggers: sig.primary_triggers,
+        fallback_explanation: evaluation.explanation,
+      }),
+    });
+    if (!res.ok || seq !== state.evalSeq || state.isTourActive) return;
+    const data = await res.json();
+    if (seq === state.evalSeq && data.explanation) {
+      document.getElementById("explanation-text").textContent = data.explanation;
+    }
+  } catch (err) {
+    if (err?.name !== "AbortError") {
+      // Keep instant deterministic explanation cleanly
+    }
+  }
+}
+
 async function runEvaluation() {
+  const seq = ++state.evalSeq;
+  if (state.evalAbort) state.evalAbort.abort();
+  if (state.explainAbort) state.explainAbort.abort();
+  const controller = new AbortController();
+  state.evalAbort = controller;
+
   els.evaluateBtn.disabled = true;
-  els.evaluateBtn.textContent = "Evaluating & Optimizing on Live Delta Book...";
+  els.evaluateBtn.textContent = "Evaluating Live Delta Book...";
   try {
     const trade = buildTradePayloadFromForm();
     const res = await fetch("/api/execution-plan", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
+      signal: controller.signal,
       body: JSON.stringify({ trade, max_slices: 6, prefer_maker: true }),
     });
     const data = await res.json();
     if (!res.ok) {
       throw new Error(data.error || data.detail || "Evaluation failed");
     }
+    if (seq !== state.evalSeq) return;
     pulseLiveDots();
     renderEvaluation(data.evaluation);
     renderExecutionPlan(data.execution_plan);
+    // Fire non-blocking fast AI brief upgrade after UI is already rendered
+    void enhanceExplanationWithAI(trade, data.evaluation, seq);
   } catch (err) {
-    document.getElementById("explanation-text").textContent = `Error: ${err.message}`;
+    if (err?.name !== "AbortError" && seq === state.evalSeq) {
+      document.getElementById("explanation-text").textContent = `Error: ${err.message}`;
+    }
   } finally {
-    els.evaluateBtn.disabled = false;
-    els.evaluateBtn.textContent = "Evaluate Pre-Trade Risk & Optimize Slices";
+    if (seq === state.evalSeq) {
+      els.evaluateBtn.disabled = false;
+      els.evaluateBtn.textContent = "Evaluate Pre-Trade Risk & Optimize Slices";
+    }
   }
 }
 
@@ -718,7 +882,7 @@ function appendChatMessage(role, text, meta, traces = []) {
   const traceHtml =
     traces && traces.length
       ? `<div class="trace-list">${traces
-          .map((t) => `<div class="trace-pill">[${escapeHtml(t.tool_name)}] ${escapeHtml(t.summary)}</div>`)
+          .map((t) => `<div class="trace-pill">${escapeHtml(mapToolLabel(t.tool_name))}</div>`)
           .join("")}</div>`
       : "";
   div.innerHTML = `<div class="chat-meta">${escapeHtml(meta)}</div><div class="chat-body">${escapeHtml(text)}</div>${traceHtml}`;
@@ -750,15 +914,11 @@ async function sendCopilotMessage(rawText) {
     state.chatHistory.push({ role: "user", content: text });
     state.chatHistory.push({ role: "assistant", content: data.reply });
 
-    const tierTag = data.routing_tier ? ` • ${data.routing_tier}` : "";
-    const latTag = typeof data.latency_ms === "number" ? ` • ${Math.round(data.latency_ms)}ms` : "";
-    const foTag = data.failover_used ? " • failover" : "";
-    const meta =
-      data.provider === "local_copilot"
-        ? `Local Quant Copilot (${data.model})`
-        : `${data.provider} · ${data.model}${tierTag}${latTag}${foTag}`;
+    const latTag =
+      typeof data.latency_ms === "number" ? ` • ${(data.latency_ms / 1000).toFixed(1)}s` : "";
+    const meta = `Stryke AI${latTag}`;
 
-    appendChatMessage("assistant", data.reply + (data.note ? `\n\n(${data.note})` : ""), meta, data.tool_traces || []);
+    appendChatMessage("assistant", data.reply, meta, data.tool_traces || []);
 
     if (data.evaluation) renderEvaluation(data.evaluation);
     if (data.execution_plan) renderExecutionPlan(data.execution_plan);
@@ -782,17 +942,23 @@ function renderMonitorStatus(status) {
   state.monitorRunning = Boolean(status.running);
   if (els.monitorBadge) {
     els.monitorBadge.textContent = status.running
-      ? `MON: LIVE (${status.poll_count})`
-      : `MON: IDLE (${status.poll_count})`;
+      ? "WATCHDOG LIVE"
+      : "WATCHDOG";
     els.monitorBadge.className = status.running ? "status-pill status-pill-live" : "status-pill status-pill-muted";
   }
   els.monitorToggleBtn.textContent = status.running ? "Stop Monitor" : "Start Monitor";
-  const skewPart =
-    status.clock_skew_seconds !== null && status.clock_skew_seconds !== undefined
-      ? ` • skew ${status.clock_skew_seconds >= 0 ? "+" : ""}${status.clock_skew_seconds}s`
-      : "";
   document.getElementById("monitor-meta").textContent =
-    `${status.running ? "Active" : "Paused"} • ${status.poll_count} polls • ${status.positions_count} pos${skewPart}`;
+    `${status.running ? "Active" : "Paused"} • ${status.poll_count} checks`;
+
+  const monSig = JSON.stringify({
+    r: status.running,
+    p: status.poll_count,
+    w: status.watched_symbols,
+    s: (status.market_states || []).map((m) => [m.symbol, m.mark_price, m.spread_bps, m.health_status]),
+    a: (status.active_alerts || []).slice(0, 8).map((a) => a.id),
+  });
+  if (monSig === state.lastMonitorSig) return;
+  state.lastMonitorSig = monSig;
 
   const chipsEl = document.getElementById("watch-chips");
   chipsEl.innerHTML = (status.watched_symbols || [])
@@ -868,7 +1034,7 @@ async function updateWatchlist(symbol, action) {
   if (res.ok) renderMonitorStatus(await res.json());
 }
 
-/* Continuous 3s Live Market Feed Polling (zero AI tokens used on the live tick) */
+/* Continuous Live Market Feed Polling (throttled for smooth low-overhead rendering) */
 function startLiveStreamLoop() {
   setInterval(async () => {
     if (document.hidden || state.isTourActive) return;
@@ -884,17 +1050,17 @@ function startLiveStreamLoop() {
         els.liveTickPill.textContent = `LIVE • ${new Date().toLocaleTimeString()}`;
       }
     } catch (_) {}
-  }, 3000);
+  }, 5000);
 
   setInterval(async () => {
     if (document.hidden || state.isTourActive) return;
     await loadProducts();
-  }, 12000);
+  }, 20000);
 
   setInterval(async () => {
     if (document.hidden || state.isTourActive) return;
     await loadMonitorStatus();
-  }, 8000);
+  }, 15000);
 }
 
 /* Isolated demo hooks for 5-step Onboarding Tutorial (never executes live orders) */
@@ -1041,22 +1207,6 @@ els.evaluateForm.addEventListener("submit", (e) => {
   runEvaluation();
 });
 
-els.copyJsonBtn.addEventListener("click", async () => {
-  try {
-    await navigator.clipboard.writeText(state.lastPayloadJson);
-    els.copyJsonBtn.textContent = "Copied!";
-    setTimeout(() => { els.copyJsonBtn.textContent = "Copy JSON"; }, 1200);
-  } catch (_) {}
-});
-
-els.copyPlanBtn.addEventListener("click", async () => {
-  try {
-    await navigator.clipboard.writeText(state.lastPlanJson);
-    els.copyPlanBtn.textContent = "Copied!";
-    setTimeout(() => { els.copyPlanBtn.textContent = "Copy Plan JSON"; }, 1200);
-  } catch (_) {}
-});
-
 els.copilotForm.addEventListener("submit", (e) => {
   e.preventDefault();
   sendCopilotMessage(els.copilotInput.value);
@@ -1082,12 +1232,127 @@ els.watchForm.addEventListener("submit", async (e) => {
   els.watchSymbolInput.value = "";
 });
 
-(async () => {
-  initParallaxBackground();
-  await loadHealth();
-  await loadProducts();
+/* Right-Side Sign Up Drawer (never stores passwords in localStorage) */
+function loadSavedAccount() {
+  try {
+    const raw = localStorage.getItem(ACCOUNT_STORAGE_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+function getInitials(name) {
+  const parts = String(name || "ST").trim().split(/\s+/).filter(Boolean);
+  return (parts.slice(0, 2).map((p) => p[0]).join("") || "ST").toUpperCase();
+}
+
+function renderAccountUI(profile) {
+  if (profile) {
+    const first = String(profile.name || "Trader").trim().split(/\s+/)[0];
+    els.openSignupBtn.textContent = first;
+    els.openSignupBtn.className = "btn-glass btn-xs";
+    els.signupForm.classList.add("hidden");
+    els.signupProfile.classList.remove("hidden");
+    els.profileAvatar.textContent = getInitials(profile.name);
+    els.profileName.textContent = profile.name;
+    els.profileEmail.textContent = profile.email;
+    els.profileExperience.textContent = profile.experience || "Intermediate";
+    els.profileRisk.textContent = `${profile.maxRiskPct}% of equity`;
+    els.profileMarket.textContent = profile.preferredMarket || "BTCUSD";
+  } else {
+    els.openSignupBtn.textContent = "Sign Up";
+    els.openSignupBtn.className = "btn-gold btn-xs";
+    els.signupForm.classList.remove("hidden");
+    els.signupProfile.classList.add("hidden");
+  }
+}
+
+function openSignupDrawer() {
+  els.signupDrawer.classList.add("is-open");
+  els.signupBackdrop.classList.add("is-open");
+  els.signupDrawer.setAttribute("aria-hidden", "false");
+  els.signupBackdrop.setAttribute("aria-hidden", "false");
+}
+
+function closeSignupDrawer() {
+  els.signupDrawer.classList.remove("is-open");
+  els.signupBackdrop.classList.remove("is-open");
+  els.signupDrawer.setAttribute("aria-hidden", "true");
+  els.signupBackdrop.setAttribute("aria-hidden", "true");
+}
+
+function applyProfileToConsole(profile) {
+  if (!profile) return;
+  if (profile.maxRiskPct) els.maxriskInput.value = profile.maxRiskPct;
+  if (profile.preferredMarket) {
+    els.symbolInput.value = profile.preferredMarket;
+    document.querySelectorAll(".sym-chip").forEach((b) => {
+      b.classList.toggle("active", b.dataset.symbol === profile.preferredMarket);
+    });
+  }
+}
+
+els.openSignupBtn.addEventListener("click", openSignupDrawer);
+els.closeSignupBtn.addEventListener("click", closeSignupDrawer);
+els.signupBackdrop.addEventListener("click", closeSignupDrawer);
+window.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && els.signupDrawer.classList.contains("is-open")) {
+    closeSignupDrawer();
+  }
+});
+
+els.signupForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const name = els.signupName.value.trim();
+  const email = els.signupEmail.value.trim();
+  const password = els.signupPassword.value;
+  const maxRiskPct = parseFloat(els.signupRisk.value) || 5.0;
+  const experience = els.signupExperience.value;
+  const preferredMarket = els.signupMarket.value;
+
+  if (name.length < 2 || !email.includes("@") || password.length < 8) {
+    els.signupError.textContent = "Enter a valid name, email, and an 8+ character password.";
+    els.signupError.classList.remove("hidden");
+    return;
+  }
+  els.signupError.classList.add("hidden");
+  // Save only non-sensitive profile preferences; never persist passwords in browser storage.
+  const profile = { name, email, experience, maxRiskPct, preferredMarket, createdAt: new Date().toISOString() };
+  try {
+    localStorage.setItem(ACCOUNT_STORAGE_KEY, JSON.stringify(profile));
+  } catch (_) {}
+  els.signupPassword.value = "";
+  renderAccountUI(profile);
+  applyProfileToConsole(profile);
   await runEvaluation();
-  await loadMonitorStatus();
+});
+
+els.applyProfileBtn.addEventListener("click", async () => {
+  applyProfileToConsole(loadSavedAccount());
+  closeSignupDrawer();
+  await runEvaluation();
+});
+
+els.signoutBtn.addEventListener("click", () => {
+  try {
+    localStorage.removeItem(ACCOUNT_STORAGE_KEY);
+  } catch (_) {}
+  els.signupForm.reset();
+  renderAccountUI(null);
+});
+
+(async () => {
+  const existingProfile = loadSavedAccount();
+  renderAccountUI(existingProfile);
+  if (existingProfile) applyProfileToConsole(existingProfile);
+  initParallaxBackground();
   initOnboardingTutorial(tutorialHooks);
+  await Promise.allSettled([
+    loadHealth(),
+    loadProducts(),
+    runEvaluation(),
+    loadMonitorStatus(),
+  ]);
   startLiveStreamLoop();
 })();

@@ -55,7 +55,6 @@
         <a href="#workbench">Console</a>
         <a href="#copilot-hub">AI Copilot</a>
         <a href="#live-markets">Markets</a>
-        <a href="/docs" target="_blank">API Docs</a>
       </nav>
 
       <div class="status-cluster">
@@ -63,13 +62,15 @@
           <span class="live-pulse-dot"></span>
           <span id="env-text">CONNECTING...</span>
         </span>
-        <span id="live-tick-pill" class="status-pill status-pill-live">LIVE FEED &bull; 3s</span>
-        <span id="copilot-badge" class="status-pill status-pill-muted">AI: LOADING</span>
-        <span id="monitor-badge" class="status-pill status-pill-muted">MON: IDLE</span>
-        <span id="dryrun-badge" class="status-pill status-pill-gold">DRY_RUN: TRUE</span>
-        <span id="auth-badge" class="status-pill status-pill-muted">HMAC: CHECKING</span>
-        <button id="replay-tutorial-btn" type="button" class="btn-glass btn-xs" aria-label="Replay onboarding tutorial">
-          Replay tutorial
+        <span id="live-tick-pill" class="status-pill status-pill-live">LIVE &bull; 5s</span>
+        <span id="copilot-badge" class="status-pill status-pill-muted">AI READY</span>
+        <span id="monitor-badge" class="status-pill status-pill-muted">WATCHDOG</span>
+        <span id="dryrun-badge" class="status-pill status-pill-gold">PAPER MODE</span>
+        <button id="replay-tutorial-btn" type="button" class="btn-glass btn-xs" aria-label="Replay onboarding guide">
+          Guide
+        </button>
+        <button id="open-signup-btn" type="button" class="btn-gold btn-xs" aria-label="Sign up">
+          Sign Up
         </button>
       </div>
     </header>
@@ -79,7 +80,7 @@
       <div class="hero-copy stagger-item">
         <div class="eyebrow-pill">
           <span class="live-pulse-dot"></span>
-          LIVE DELTA EXCHANGE INDIA REST V2 &bull; AI AUTO-ROUTED
+          LIVE DELTA EXCHANGE &bull; AI-POWERED
         </div>
         <h1>Your Capital.<br /><span class="hero-gold">Guarded.</span></h1>
         <p class="hero-sub">
@@ -93,7 +94,7 @@
           </button>
         </div>
         <div class="hero-footnote">
-          Auto-streaming every 3s &bull; Post-only / TWAP slicing &bull; HMAC-SHA256 signed
+          Live market feed &bull; Smart order slicing &bull; Automated risk protection
         </div>
       </div>
 
@@ -157,9 +158,9 @@
                 <small id="flow-regime">Awaiting</small>
               </div>
               <div class="flow-node">
-                <span class="node-step">04 / /V2/ORDERS</span>
-                <strong id="flow-exec">DRY_RUN</strong>
-                <small id="flow-hmac-mini">HMAC Pending</small>
+                <span class="node-step">04 / ORDER STATUS</span>
+                <strong id="flow-exec">PAPER MODE</strong>
+                <small id="flow-hmac-mini">Safe Preview</small>
               </div>
             </div>
           </div>
@@ -183,11 +184,11 @@
           <p class="muted-copy">Live Risk Score gauge, Margin / Liquidation Buffer, Funding Pressure, and streaming L2 Depth &amp; Price Wave Graph.</p>
         </div>
         <div class="contract-ribbon">
-          <span class="ribbon-chip">STREAMING 3s</span>
-          <span class="ribbon-chip">L2 ORDERBOOK</span>
+          <span class="ribbon-chip">LIVE MARKET</span>
+          <span class="ribbon-chip">ORDERBOOK DEPTH</span>
           <span class="ribbon-chip">95% VAR</span>
-          <span class="ribbon-chip">AI ROUTED</span>
-          <span class="ribbon-chip">HMAC-SHA256</span>
+          <span class="ribbon-chip">AI COPILOT</span>
+          <span class="ribbon-chip">SAFE MODE</span>
         </div>
       </div>
 
@@ -338,8 +339,8 @@
             <label>
               <span>Order Type</span>
               <select id="ordertype-input">
-                <option value="market_order" selected>market_order</option>
-                <option value="limit_order">limit_order</option>
+                <option value="market_order" selected>Market Order</option>
+                <option value="limit_order">Limit Order</option>
               </select>
             </label>
             <label id="limit-price-wrap" class="hidden">
@@ -365,7 +366,7 @@
 
           <div class="scenario-box">
             <div class="scenario-header">
-              <span>Judge Stress-Test Scenarios</span>
+              <span>Stress-Test Scenarios</span>
               <button id="reset-scenario-btn" type="button" class="link-btn">Reset to Live</button>
             </div>
             <div class="preset-row">
@@ -466,23 +467,29 @@
             </div>
           </article>
 
-          <article class="glass-card payload-card">
+          <article class="glass-card ticket-card">
             <div class="panel-header">
               <div>
-                <span class="kicker-label">DELTA REST V2</span>
-                <h3>Signed <code>/v2/orders</code> Payload</h3>
+                <span class="kicker-label">ORDER SUMMARY</span>
+                <h3>Protected Order Ticket</h3>
               </div>
-              <div class="payload-actions">
-                <span id="exec-status-pill" class="mono-pill">—</span>
-                <button id="copy-json-btn" type="button" class="btn-glass btn-xs">Copy JSON</button>
-              </div>
+              <span id="exec-status-pill" class="mono-pill">READY</span>
             </div>
-            <pre id="order-json-pre" class="code-box">{}</pre>
-            <div id="sig-preview-note" class="muted-small"></div>
+            <dl class="kv-list">
+              <div><dt>Contract</dt><dd id="ticket-symbol">—</dd></div>
+              <div><dt>Side &amp; Size</dt><dd id="ticket-side-size">—</dd></div>
+              <div><dt>Order Type</dt><dd id="ticket-type">—</dd></div>
+              <div><dt>Target / Est. Fill</dt><dd id="ticket-price">—</dd></div>
+              <div><dt>Hedge Leg</dt><dd id="ticket-hedge">None</dd></div>
+              <div><dt>Execution Mode</dt><dd id="ticket-mode">Paper Mode (Safe)</dd></div>
+            </dl>
+            <div id="ticket-note" class="muted-small ticket-note">
+              Your order is reviewed before submission so no unguarded capital is placed.
+            </div>
           </article>
         </div>
 
-        <!-- Smart Execution & Slippage Optimizer (parivx integration) -->
+        <!-- Smart Execution & Slippage Optimizer -->
         <article class="glass-card exec-plan-card" id="exec-plan-card">
           <div class="panel-header">
             <div class="title-inline">
@@ -492,16 +499,15 @@
               </div>
               <span id="exec-strategy-badge" class="strategy-badge strategy-neutral">—</span>
             </div>
-            <button id="copy-plan-btn" type="button" class="btn-glass btn-xs">Copy Plan JSON</button>
           </div>
           <p id="exec-rationale" class="muted-small exec-rationale">
-            Run Evaluate to generate a post-only maker / TWAP / iceberg execution schedule against live Delta L2 depth.
+            Click Evaluate to build the lowest-slippage execution schedule against live market depth.
           </p>
           <div class="exec-kpis">
             <div class="exec-kpi"><span>Single-Shot Slip</span><strong id="exec-single-slip">—</strong></div>
             <div class="exec-kpi"><span>Planned Slip</span><strong id="exec-planned-slip">—</strong></div>
             <div class="exec-kpi"><span>Est. Net Savings</span><strong id="exec-net-savings">—</strong></div>
-            <div class="exec-kpi"><span>L2 Imbalance</span><strong id="exec-imbalance">—</strong></div>
+            <div class="exec-kpi"><span>Book Imbalance</span><strong id="exec-imbalance">—</strong></div>
             <div class="exec-kpi"><span>Basis (Mark-Spot)</span><strong id="exec-basis">—</strong></div>
             <div class="exec-kpi"><span>Liquidity Cliff</span><strong id="exec-cliff">—</strong></div>
           </div>
@@ -512,7 +518,7 @@
                 <tr>
                   <th>Slice</th>
                   <th>Size</th>
-                  <th>Type / TIF</th>
+                  <th>Order Type</th>
                   <th>Post-Only</th>
                   <th>Target Price</th>
                   <th>Delay</th>
@@ -528,15 +534,15 @@
       </section>
     </main>
 
-    <!-- 05 // AI COPILOT & BACKGROUND DELTA HANDLER -->
+    <!-- 05 // AI COPILOT & AUTOMATED WATCHDOG -->
     <section class="copilot-section stagger-item" id="copilot-hub">
       <div class="section-head-row">
         <div>
-          <span class="kicker-label">05 // AI COPILOT &amp; AUTONOMOUS WATCHDOG</span>
-          <h2>Tool-grounded AI &amp; background Delta handler.</h2>
-          <p class="muted-copy">Fast auto-routed AI chat (Sarvam AI v2 + automatic failover + local fallback) paired with a dry-run L2 anomaly &amp; liquidation monitor.</p>
+          <span class="kicker-label">05 // AI COPILOT &amp; WATCHDOG</span>
+          <h2>Intelligent assistant &amp; live market monitor.</h2>
+          <p class="muted-copy">Real-time AI chat backed by live market data, paired with an automated liquidity and liquidation risk monitor.</p>
         </div>
-        <span id="ai-route-summary" class="mono-pill">AUTO-ROUTING READY</span>
+        <span id="ai-route-summary" class="mono-pill">AI ASSISTANT READY</span>
       </div>
 
       <div class="copilot-grid">
@@ -571,9 +577,9 @@
         <article class="glass-card monitor-panel">
           <div class="panel-header">
             <div>
-              <span class="kicker-label">BACKGROUND HANDLER</span>
-              <h3>Delta Anomaly Watchdog</h3>
-              <span id="monitor-meta" class="muted-small">Dry-run watchdog &bull; 0 polls</span>
+              <span class="kicker-label">BACKGROUND MONITOR</span>
+              <h3>Market Anomaly Watchdog</h3>
+              <span id="monitor-meta" class="muted-small">Live monitor &bull; 0 checks</span>
             </div>
             <div class="monitor-actions">
               <button id="monitor-poll-btn" type="button" class="btn-glass btn-xs">Poll Now</button>
@@ -654,6 +660,77 @@
       </article>
     </section>
   </div>
+
+  <!-- Right-Side Sign Up Slide-In Drawer -->
+  <div class="signup-backdrop" id="signup-backdrop" aria-hidden="true"></div>
+  <aside class="signup-drawer" id="signup-drawer" role="dialog" aria-modal="true" aria-labelledby="signup-title" aria-hidden="true">
+    <div class="signup-head">
+      <div>
+        <span class="kicker-label">STRYKE ACCOUNT</span>
+        <h2 id="signup-title">Create your account</h2>
+      </div>
+      <button type="button" class="signup-close" id="close-signup-btn" aria-label="Close sign up">&times;</button>
+    </div>
+
+    <form id="signup-form" class="form-stack signup-form">
+      <p class="muted-copy signup-sub">
+        Save your trader profile, experience level, and default risk limit for faster trade checks.
+      </p>
+      <label>
+        <span>Full Name or Handle</span>
+        <input id="signup-name" type="text" placeholder="e.g. Alex Rivera" minlength="2" maxlength="48" required />
+      </label>
+      <label>
+        <span>Email Address</span>
+        <input id="signup-email" type="email" placeholder="you@domain.com" required />
+      </label>
+      <label>
+        <span>Password</span>
+        <input id="signup-password" type="password" placeholder="Minimum 8 characters" minlength="8" autocomplete="new-password" required />
+      </label>
+      <div class="form-row two-col">
+        <label>
+          <span>Experience</span>
+          <select id="signup-experience">
+            <option value="Beginner">Beginner</option>
+            <option value="Intermediate" selected>Intermediate</option>
+            <option value="Pro">Pro</option>
+          </select>
+        </label>
+        <label>
+          <span>Max Risk (% Equity)</span>
+          <input id="signup-risk" type="number" min="0.5" max="50" step="0.5" value="5.0" required />
+        </label>
+      </div>
+      <label>
+        <span>Preferred Market</span>
+        <select id="signup-market">
+          <option value="BTCUSD" selected>BTCUSD — Bitcoin Perpetual</option>
+          <option value="ETHUSD">ETHUSD — Ethereum Perpetual</option>
+          <option value="SOLUSD">SOLUSD — Solana Perpetual</option>
+          <option value="XRPUSD">XRPUSD — XRP Perpetual</option>
+        </select>
+      </label>
+      <div id="signup-error" class="signup-error hidden"></div>
+      <button type="submit" class="btn-gold btn-full">Create Free Account</button>
+      <p class="signup-note">
+        Profile preferences stay saved in this browser. Passwords are never stored in browser storage.
+      </p>
+    </form>
+
+    <div id="signup-profile" class="signup-profile hidden">
+      <div class="profile-avatar" id="profile-avatar">ST</div>
+      <h3 id="profile-name">Trader</h3>
+      <p id="profile-email" class="muted-small">—</p>
+      <dl class="kv-list profile-stats">
+        <div><dt>Experience</dt><dd id="profile-experience">—</dd></div>
+        <div><dt>Default Risk Limit</dt><dd id="profile-risk">—</dd></div>
+        <div><dt>Preferred Market</dt><dd id="profile-market">—</dd></div>
+      </dl>
+      <button type="button" id="apply-profile-btn" class="btn-gold btn-full">Apply to Console</button>
+      <button type="button" id="signout-btn" class="btn-glass btn-full">Sign Out</button>
+    </div>
+  </aside>
 
   <script type="module" src="/static/app.js"></script>
 </body>

@@ -41,36 +41,28 @@ body {
   to { opacity: 1; transform: translateY(0); }
 }
 
-/* Black Boxes with Soft White Edge Light */
+/* Black Boxes with Soft White Edge Light (no heavy per-card backdrop blur -> silky 60fps) */
 .glass-card {
   position: relative;
   background-color: var(--glass-bg);
   background-image:
-    radial-gradient(ellipse 85% 44% at 50% 0%, rgba(255, 255, 255, 0.095), transparent 68%),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.03) 0%, rgba(0, 0, 0, 0.25) 100%);
-  backdrop-filter: var(--glass-blur);
-  -webkit-backdrop-filter: var(--glass-blur);
+    radial-gradient(ellipse 85% 44% at 50% 0%, rgba(255, 255, 255, 0.085), transparent 68%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.025) 0%, rgba(0, 0, 0, 0.25) 100%);
   border: 1px solid var(--glass-border);
   border-radius: var(--radius-card);
   padding: 22px;
   box-shadow: var(--glass-highlight-top), var(--glass-shadow);
   min-width: 0;
   transition:
-    transform var(--dur-med) var(--ease-ui),
-    border-color var(--dur-med) var(--ease-ui),
-    background-color var(--dur-med) var(--ease-ui),
-    box-shadow var(--dur-med) var(--ease-ui);
+    transform var(--dur-fast) var(--ease-ui),
+    border-color var(--dur-fast) var(--ease-ui),
+    background-color var(--dur-fast) var(--ease-ui);
 }
 
 .glass-card:hover {
   transform: translateY(-2px);
   background-color: var(--glass-bg-hover);
   border-color: var(--glass-border-hover);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.34),
-    inset 0 22px 42px -24px rgba(255, 255, 255, 0.18),
-    var(--glass-shadow),
-    0 0 28px rgba(255, 255, 255, 0.07);
 }
 
 .control-panel:hover,
@@ -258,8 +250,7 @@ body {
   justify-content: center;
   gap: 8px;
   text-decoration: none;
-  background: rgba(255, 255, 255, 0.05);
-  backdrop-filter: blur(12px);
+  background: rgba(255, 255, 255, 0.06);
   color: var(--text-primary);
   border: 1px solid var(--glass-border);
   border-radius: var(--radius-pill);
@@ -818,7 +809,127 @@ input[type="range"] { padding: 8px 0; border: none; background: transparent; acc
 .alert-card .alert-action { color: var(--text-muted); font-size: 0.72rem; margin-top: 2px; }
 
 /* 06 // Bottom Live Crypto Boxes & Market Overview Table */
-.market-bottom-section { margin-top: 12px; }
+.market-bottom-section { margin-top: 12px; content-visibility: auto; contain-intrinsic-size: 0 560px; }
+
+.ticket-note {
+  margin-top: 12px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: var(--gold-soft);
+  border-left: 3px solid var(--gold-primary);
+  color: var(--text-secondary);
+  font-family: var(--font-sans);
+  font-size: 0.78rem;
+  line-height: 1.45;
+}
+
+/* Right-Side Sign Up Slide-In Drawer */
+.signup-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 960;
+  background: rgba(5, 5, 5, 0.72);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity var(--dur-fast) var(--ease-ui), visibility var(--dur-fast) var(--ease-ui);
+}
+.signup-backdrop.is-open {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+
+.signup-drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  z-index: 970;
+  height: 100vh;
+  width: min(410px, 100vw);
+  padding: 26px 24px;
+  overflow-y: auto;
+  background: rgba(10, 11, 15, 0.97);
+  border-left: 1px solid var(--gold-border);
+  box-shadow: -22px 0 56px rgba(0, 0, 0, 0.72);
+  transform: translate3d(100%, 0, 0);
+  transition: transform 260ms var(--ease-ui);
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.signup-drawer.is-open {
+  transform: translate3d(0, 0, 0);
+}
+
+.signup-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--glass-border);
+}
+.signup-head h2 {
+  margin: 0;
+  font-size: 1.38rem;
+  font-weight: 400;
+  letter-spacing: -0.02em;
+}
+.signup-close {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid var(--glass-border);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-primary);
+  font-size: 1.25rem;
+  line-height: 1;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+.signup-close:hover { border-color: var(--gold-border); color: var(--gold-bright); }
+
+.signup-sub { margin: 0 0 6px; font-size: 0.86rem; line-height: 1.5; }
+.signup-error {
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--danger-bg);
+  border: 1px solid var(--danger-border);
+  color: var(--danger);
+  font-size: 0.8rem;
+}
+.signup-note {
+  margin: 2px 0 0;
+  font-size: 0.74rem;
+  color: var(--text-muted);
+  text-align: center;
+  line-height: 1.45;
+}
+
+.signup-profile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding-top: 12px;
+}
+.profile-avatar {
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--gold-primary), var(--gold-bright));
+  color: #050505;
+  font-family: var(--font-mono);
+  font-size: 1.15rem;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+  box-shadow: var(--gold-glow);
+}
+.signup-profile h3 { margin: 0; font-size: 1.2rem; font-weight: 500; }
+.profile-stats { width: 100%; margin: 6px 0 8px; }
 
 .live-coin-cards {
   display: grid;

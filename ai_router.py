@@ -146,6 +146,8 @@ class RouteHealth:
         self.last_used_at = datetime.now(timezone.utc)
         if status_code in (401, 403, 404):
             cooldown = 300.0
+        elif "empty content" in error_msg.lower():
+            cooldown = 120.0
         elif status_code == 429:
             cooldown = 35.0
         else:
@@ -277,16 +279,17 @@ class AIRouter:
         if not pool:
             return []
 
-        def sort_key(route: AIRoute) -> tuple[int, int, float, int]:
+        def sort_key(route: AIRoute) -> tuple[int, int, int, float, int]:
             health = self._health[route.route_id]
             cooling_rank = 1 if health.is_cooling(now_mono) else 0
             tier_match = 0 if (route.tier == tier or route.tier == "both") else 1
+            # Prefer non-thinking models first when healthy so interactive UX never stalls on hidden reasoning
+            thinking_rank = 1 if (route.is_reasoning_model and self.settings.ai_auto_routing) else 0
             if self.settings.ai_auto_routing and health.ewma_latency_ms is not None and not health.is_cooling(now_mono):
-                # Prefer faster measured routes while breaking ties using priority
                 latency_key = health.ewma_latency_ms + route.priority * 1.5
             else:
                 latency_key = float(route.priority) * 100.0
-            return (cooling_rank, tier_match, latency_key, route.priority)
+            return (cooling_rank, tier_match, thinking_rank, latency_key, route.priority)
 
         return sorted(pool, key=sort_key)
 
@@ -298,28 +301,41 @@ class AIRouter:
         tool_choice: Optional[str] = None,
         temperature: float = 0.2,
         max_tokens: Optional[int] = None,
+        max_total_seconds: Optional[float] = None,
     ) -> AIResult:
-        """Execute chat completion across ordered routes with automatic failover."""
+        """Execute chat completion across ordered routes with strict total deadline and failover."""
         candidates = self._select_candidates(tier=tier, require_tools=bool(tools))
         if not candidates:
             raise AIRouterError("No AI provider routes configured.", attempted_routes=[])
 
         attempted: list[str] = []
         errors: list[str] = []
-        base_timeout = (
+        per_attempt_timeout = (
             self.settings.ai_fast_timeout_seconds
             if tier == "fast"
             else self.settings.ai_reasoning_timeout_seconds
         )
+        total_budget = (
+            self.settings.ai_max_total_timeout_seconds
+            if max_total_seconds is None
+            else max_total_seconds
+        )
+        deadline = time.monotonic() + max(1.0, total_budget)
 
         for route in candidates:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0.25:
+                errors.append("total_timeout_budget_exhausted")
+                break
+            attempt_timeout = min(per_attempt_timeout, remaining)
+
             attempted.append(route.route_id)
             effective_max_tokens = max_tokens
             if effective_max_tokens is None:
-                effective_max_tokens = 850 if route.is_reasoning_model else (260 if tier == "fast" else 550)
+                effective_max_tokens = 1200 if route.is_reasoning_model else (220 if tier == "fast" else 480)
             elif route.is_reasoning_model:
-                # Ensure reasoning models have headroom for thinking tokens plus final text
-                effective_max_tokens = max(effective_max_tokens, 500)
+                # Give thinking models ample room so final content is never truncated empty
+                effective_max_tokens = max(effective_max_tokens, 900)
 
             body: dict[str, Any] = {
                 "model": route.model,
@@ -340,7 +356,7 @@ class AIRouter:
                     endpoint,
                     headers=route.build_headers(),
                     json=body,
-                    timeout=base_timeout,
+                    timeout=attempt_timeout,
                 )
                 latency_ms = round((time.perf_counter() - t0) * 1000.0, 1)
             except Exception as exc:

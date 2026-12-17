@@ -69,8 +69,8 @@ const STEPS = [
     id: "verdict",
     targetSelector: "#tour-reasoning-anchor",
     cursorOffset: { x: 0.5, y: 0.45 },
-    title: "5. Plain-language reasoning & Place order",
-    body: "Get an APPROVED, REDUCED, or BLOCKED verdict with a signed dry-run /v2/orders payload—never risking unguarded funds.",
+    title: "5. Plain-language reasoning & Order summary",
+    body: "Get an APPROVED, REDUCED, or BLOCKED verdict with a clear protected order summary—never risking unguarded funds.",
     graphicHtml: `
       <div class="tg-verdicts">
         <span class="tg-v ok">APPROVED</span>
@@ -140,7 +140,7 @@ export function initOnboardingTutorial(hooks) {
     <div class="tour-ready-card" id="tour-ready-card" role="dialog" aria-modal="true" aria-label="Tutorial complete">
       <span class="tour-kicker">TOUR COMPLETE</span>
       <h3>You're ready</h3>
-      <p>Your Pre-Trade Risk Console is restored to live Delta Exchange data with <strong>DRY_RUN=true</strong> safety active.</p>
+      <p>Your Pre-Trade Risk Console is restored to live Delta Exchange data in <strong>safe paper mode</strong>.</p>
       <button type="button" class="tour-btn tour-btn-gold" id="tour-ready-close">Start Evaluating</button>
     </div>
   `;

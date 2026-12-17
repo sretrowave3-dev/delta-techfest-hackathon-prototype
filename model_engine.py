@@ -725,15 +725,18 @@ async def evaluate_trade(
         decision=decision,
         value_metrics=value_metrics,
     )
-    explanation = await _generate_llm_explanation(
-        settings=settings,
-        request=request,
-        snapshot=snapshot,
-        signal=signal,
-        decision=decision,
-        fallback_text=fallback_explanation,
-        ai_router=ai_router,
-    )
+    if request.use_ai_explanation:
+        explanation = await _generate_llm_explanation(
+            settings=settings,
+            request=request,
+            snapshot=snapshot,
+            signal=signal,
+            decision=decision,
+            fallback_text=fallback_explanation,
+            ai_router=ai_router,
+        )
+    else:
+        explanation = fallback_explanation
 
     return EvaluationResponse(
         market_snapshot=snapshot,

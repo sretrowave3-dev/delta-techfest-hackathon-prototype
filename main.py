@@ -30,6 +30,8 @@ from schemas import (
     ExecutePlanResponse,
     ExecutionPlanRequest,
     ExecutionPlanResponse,
+    ExplainBriefRequest,
+    ExplainBriefResponse,
     HealthResponse,
     MarketEndpointResponse,
     MonitorStartRequest,
@@ -349,6 +351,61 @@ async def watch_symbol(
     if payload.action == "add":
         return await monitor.poll_once()
     return monitor.get_status()
+
+
+@app.post("/api/ai/explain", response_model=ExplainBriefResponse, tags=["AI Copilot"])
+async def explain_risk_brief_async(
+    payload: ExplainBriefRequest,
+    settings: Settings = Depends(get_settings),
+    ai_router: Optional[AIRouter] = Depends(get_ai_router),
+) -> ExplainBriefResponse:
+    """Non-blocking endpoint to polish a deterministic risk brief on the fast AI tier."""
+    if not settings.has_llm_credentials and not (ai_router and ai_router.has_routes):
+        return ExplainBriefResponse(
+            explanation=payload.fallback_explanation,
+            provider="local_quant",
+            model="deterministic",
+            latency_ms=0.0,
+        )
+    prompt = (
+        "You are a senior quantitative risk officer on a crypto derivatives desk. "
+        "Write a concise 2-sentence plain-language explanation for a trader using ONLY the exact numbers below.\n\n"
+        f"Decision: {payload.decision.value}\n"
+        f"Symbol: {payload.symbol} ({payload.side.value.upper()} {payload.size} contracts @ {payload.leverage}x)\n"
+        f"Mark Price: ${payload.mark_price:,.2f} | Daily Vol: {payload.estimated_daily_vol_pct:.2f}% | "
+        f"8h Funding: {payload.funding_rate_8h_pct:+.4f}% ({payload.annualized_funding_pct:+.1f}% ann.)\n"
+        f"Notional: ${payload.notional_usd:,.2f} | 95% 1d VaR: ${payload.parametric_var_95_usd:,.2f} ({payload.var_to_equity_pct:.2f}% equity)\n"
+        f"Slippage: {payload.orderbook_slippage_bps:.2f} bps (limit {payload.max_slippage_bps:.1f} bps) | "
+        f"Liq Distance: {payload.liquidation_distance_pct:.2f}%\n"
+        f"Recommended Size: {payload.recommended_size_contracts} cts | Hedge Ratio: {payload.hedge_ratio_suggestion:.0%}\n"
+        f"Triggers: {', '.join(payload.primary_triggers)}"
+    )
+    owns_router = ai_router is None
+    router = ai_router or AIRouter(settings=settings)
+    try:
+        res = await router.complete(
+            messages=[{"role": "user", "content": prompt}],
+            tier="fast",
+            temperature=0.2,
+            max_tokens=180,
+            max_total_seconds=4.5,
+        )
+        return ExplainBriefResponse(
+            explanation=res.content.strip() or payload.fallback_explanation,
+            provider=res.provider,
+            model=res.model,
+            latency_ms=res.latency_ms,
+        )
+    except Exception:
+        return ExplainBriefResponse(
+            explanation=payload.fallback_explanation,
+            provider="local_quant",
+            model="deterministic-fallback",
+            latency_ms=None,
+        )
+    finally:
+        if owns_router:
+            await router.close()
 
 
 @app.post("/api/copilot/chat", response_model=CopilotChatResponse, tags=["AI Copilot"])

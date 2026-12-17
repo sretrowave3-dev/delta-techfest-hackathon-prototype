@@ -28,11 +28,12 @@ class Settings(BaseSettings):
     llm_fast_model: str = Field(default="", alias="LLM_FAST_MODEL")
 
     # Sarvam AI v2 (OpenAI-compatible + api-subscription-key header)
+    # Non-thinking fast models first for crisp UX; thinking models kept as fallback.
     sarvam_api_key: str = Field(default="", alias="SARVAM_API_KEY")
     sarvam_base_url: str = Field(default="https://api.sarvam.ai/v2", alias="SARVAM_BASE_URL")
     sarvam_fast_model: str = Field(default="sarvam-105b-conversations", alias="SARVAM_FAST_MODEL")
-    sarvam_reasoning_model: str = Field(default="sarvam-105b", alias="SARVAM_REASONING_MODEL")
-    sarvam_fallback_models: str = Field(default="gemma4,qwen38-27b,glm5.3-flash", alias="SARVAM_FALLBACK_MODELS")
+    sarvam_reasoning_model: str = Field(default="gemma4", alias="SARVAM_REASONING_MODEL")
+    sarvam_fallback_models: str = Field(default="sarvam-105b,qwen38-27b,glm5.3-flash", alias="SARVAM_FALLBACK_MODELS")
 
     # Optional additional fast providers for automatic cross-provider failover
     groq_api_key: str = Field(default="", alias="GROQ_API_KEY")
@@ -48,10 +49,11 @@ class Settings(BaseSettings):
     gemini_fast_model: str = Field(default="gemini-2.5-flash", alias="GEMINI_FAST_MODEL")
     gemini_reasoning_model: str = Field(default="gemini-2.5-flash", alias="GEMINI_REASONING_MODEL")
 
-    # Adaptive fast auto-routing settings
+    # Adaptive fast auto-routing settings (tight budgets prevent UI stalls)
     ai_auto_routing: bool = Field(default=True, alias="AI_AUTO_ROUTING")
-    ai_fast_timeout_seconds: float = Field(default=8.0, ge=2.0, le=60.0, alias="AI_FAST_TIMEOUT_SECONDS")
-    ai_reasoning_timeout_seconds: float = Field(default=18.0, ge=3.0, le=90.0, alias="AI_REASONING_TIMEOUT_SECONDS")
+    ai_fast_timeout_seconds: float = Field(default=4.5, ge=1.5, le=30.0, alias="AI_FAST_TIMEOUT_SECONDS")
+    ai_reasoning_timeout_seconds: float = Field(default=7.0, ge=2.0, le=60.0, alias="AI_REASONING_TIMEOUT_SECONDS")
+    ai_max_total_timeout_seconds: float = Field(default=9.0, ge=2.0, le=90.0, alias="AI_MAX_TOTAL_TIMEOUT_SECONDS")
 
     http_timeout_seconds: float = Field(default=10.0, alias="HTTP_TIMEOUT_SECONDS")
 

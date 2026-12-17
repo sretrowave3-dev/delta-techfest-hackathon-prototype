@@ -591,15 +591,16 @@ async def test_ai_router_tier_classification_sarvam_header_and_failover() -> Non
         assert fast_res2.failover_used is False
         assert seen_calls[0][2] != "sarvam-105b-conversations"
 
-        # Reasoning tier picks sarvam-105b directly
+        # Reasoning tier picks fast non-thinking gemma4 directly (thinking sarvam-105b is fallback)
         seen_calls.clear()
         deep_res = await router.complete(
             messages=[{"role": "user", "content": "optimize slippage"}],
             tier="reasoning",
         )
-        assert deep_res.model == "sarvam-105b"
-        assert deep_res.content == "Deep analysis ready."
+        assert deep_res.model == "gemma4"
+        assert deep_res.content == "Fast failover OK"
 
+        # Non-blocking /api/ai/explain falls back cleanly when no key is set
         status = router.get_status()
         assert status["auto_routing_enabled"] is True
         assert "sarvam" in status["providers_configured"]

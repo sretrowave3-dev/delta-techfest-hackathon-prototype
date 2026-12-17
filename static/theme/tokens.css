@@ -8,15 +8,15 @@
   --bg-elevated: #0B0B0D;
   --bg-surface: rgba(12, 12, 15, 0.72);
 
-  /* Black Glass Cards with Crisp White Edge Light (keeping gold + dark theme) */
-  --glass-bg: rgba(8, 9, 12, 0.84);
-  --glass-bg-hover: rgba(12, 13, 17, 0.90);
-  --glass-bg-strong: rgba(10, 11, 15, 0.92);
-  --glass-blur: blur(22px);
+  /* Black Glass Cards with Crisp White Edge Light (GPU-friendly compositing) */
+  --glass-bg: rgba(9, 10, 14, 0.90);
+  --glass-bg-hover: rgba(13, 14, 19, 0.94);
+  --glass-bg-strong: rgba(10, 11, 15, 0.96);
+  --glass-blur: blur(8px);
   --glass-border: rgba(255, 255, 255, 0.12);
   --glass-border-hover: rgba(255, 255, 255, 0.28);
-  --glass-highlight-top: inset 0 1px 0 rgba(255, 255, 255, 0.24), inset 0 18px 36px -22px rgba(255, 255, 255, 0.14);
-  --glass-shadow: 0 26px 64px rgba(0, 0, 0, 0.68);
+  --glass-highlight-top: inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  --glass-shadow: 0 16px 36px rgba(0, 0, 0, 0.56);
   --radius-card: 22px;
   --radius-inner: 14px;
   --radius-pill: 999px;

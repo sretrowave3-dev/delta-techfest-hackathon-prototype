@@ -270,6 +270,7 @@ async def _execute_tool(
             max_risk_pct=float(args.get("max_risk_pct") or base.max_risk_pct),
             max_slippage_bps=float(args.get("max_slippage_bps") or base.max_slippage_bps),
             dry_run=True,
+            use_ai_explanation=False,
             scenario_override=scenario if scenario.is_active else base.scenario_override,
         )
         snap = await _fetch_live_snapshot(delta_client, trade.symbol, scenario=trade.scenario_override)
@@ -735,14 +736,15 @@ async def chat_with_copilot(
 
     try:
         for round_idx in range(4):
-            # Stay on the classified tier for fast lookups (avoid unnecessary thinking-model latency)
-            step_tier = tier if (tier == "fast" and round_idx <= 1) else ("reasoning" if round_idx > 0 else tier)
+            # Stay on fast non-thinking routes first; adaptive EWMA handles speed
+            step_tier = tier if round_idx <= 1 else "reasoning"
             result = await router.complete(
                 messages=messages,
                 tier=step_tier,
                 tools=COPILOT_TOOLS,
                 tool_choice="auto",
                 temperature=0.2,
+                max_total_seconds=settings.ai_max_total_timeout_seconds,
             )
             total_latency_ms = round(total_latency_ms + result.latency_ms, 1)
             failover_used = failover_used or result.failover_used
